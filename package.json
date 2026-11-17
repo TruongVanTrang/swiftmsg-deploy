@@ -1,0 +1,14 @@
+{
+  "name": "csdl-phi-quan-he-chat-app",
+  "version": "1.0.0",
+  "description": "Hệ thống Chat Realtime & Xử lý AI (React Vite + Express + Socket.IO + MongoDB Atlas + Cloudflare R2 + Redis BullMQ)",
+  "scripts": {
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "dev:worker": "npm --prefix server run worker",
+    "install:all": "npm --prefix client install && npm --prefix server install"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
