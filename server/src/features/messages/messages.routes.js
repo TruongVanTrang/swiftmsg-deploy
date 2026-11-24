@@ -1,0 +1,263 @@
+import { Router } from "express";
+import mongoose from "mongoose";
+import { Conversation, Message, MessagePin, Attachment } from "../../models.js";
+import { fail, same, membership, notify } from "../../shared/chat-access.js";
+import { uploads } from "../../shared/uploads.js";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { copyFile } from "node:fs/promises";
+export const router = Router();
+router.get("/conversations/:id/messages", async (req, res) => {
+  await membership(req.params.id, req.user._id);
+  const query = { conversationId: req.params.id };
+  if (req.query.around) {
+    const seq = Number(req.query.around);
+    if (!Number.isFinite(seq)) fail(422, "Invalid cursor");
+    query.seq = { $gte: Math.max(1, seq - 24), $lte: seq + 25 };
+  }
+  if (req.query.before) query.seq = { $lt: Number(req.query.before) };
+  if (req.query.q) query.$text = { $search: String(req.query.q) };
+  res.json(
+    (
+      await Message.find(query)
+        .sort({ seq: -1 })
+        .limit(50)
+        .populate("senderId", "displayName")
+        .populate("replyToId", "content recalledAt")
+    ).reverse(),
+  );
+});
+
+router.post("/conversations/:id/messages", async (req, res, next) => {
+  if (req.body.attachmentId) return next();
+  await membership(req.params.id, req.user._id);
+  if (
+    typeof req.body.content !== "string" ||
+    !req.body.content.trim() ||
+    typeof req.body.clientMessageId !== "string"
+  )
+    fail(422, "Content and clientMessageId required");
+  let msg;
+  await mongoose.connection.transaction(async (session) => {
+    msg = await Message.findOne({
+      conversationId: req.params.id,
+      senderId: req.user._id,
+      clientMessageId: req.body.clientMessageId,
+    }).session(session);
+    if (msg) return;
+    const c = await Conversation.findByIdAndUpdate(
+      req.params.id,
+      { $inc: { nextSeq: 1 } },
+      { returnDocument: "after", session },
+    );
+    if (
+      req.body.replyToId &&
+      !(await Message.exists({
+        _id: req.body.replyToId,
+        conversationId: c._id,
+        recalledAt: null,
+      }).session(session))
+    )
+      fail(422, "Invalid reply");
+    [msg] = await Message.create(
+      [
+        {
+          conversationId: c._id,
+          senderId: req.user._id,
+          seq: c.nextSeq,
+          content: req.body.content.trim(),
+          clientMessageId: req.body.clientMessageId,
+          replyToId: req.body.replyToId,
+        },
+      ],
+      { session, ordered: true },
+    );
+    await Conversation.updateOne(
+      { _id: c._id },
+      { $set: { lastMessageId: msg._id, lastMessageAt: msg.createdAt } },
+      { session },
+    );
+  });
+  await notify(req, req.params.id, "message.created", msg);
+  res.status(201).json(msg);
+});
+
+router.patch("/messages/:id", async (req, res) => {
+  const m = await Message.findById(req.params.id);
+  if (!m) fail(404, "Not found");
+  await membership(m.conversationId, req.user._id);
+  if (!same(m.senderId, req.user._id) || req.body.recalled !== true)
+    fail(403, "Access denied");
+  m.content = "";
+  m.recalledAt = new Date();
+  await m.save();
+  await MessagePin.deleteMany({ messageId: m._id });
+  await notify(req, m.conversationId, "message.updated", m);
+  res.json(m);
+});
+
+router.get("/conversations/:id/pins", async (req, res) => {
+  await membership(req.params.id, req.user._id);
+  res.json(
+    await MessagePin.find({ conversationId: req.params.id }).populate(
+      "messageId",
+    ),
+  );
+});
+
+router.put("/messages/:id/pin", async (req, res) => {
+  const m = await Message.findById(req.params.id);
+  if (!m || m.recalledAt) fail(404, "Message not found");
+  await membership(m.conversationId, req.user._id);
+  const pin = await MessagePin.findOneAndUpdate(
+    { messageId: m._id },
+    {
+      $setOnInsert: {
+        conversationId: m.conversationId,
+        pinnedBy: req.user._id,
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
+  await notify(req, m.conversationId, "message.updated", m);
+  res.json(pin);
+});
+
+router.delete("/messages/:id/pin", async (req, res) => {
+  const m = await Message.findById(req.params.id);
+  if (!m) fail(404, "Not found");
+  await membership(m.conversationId, req.user._id);
+  await MessagePin.deleteOne({ messageId: m._id });
+  await notify(req, m.conversationId, "message.updated", m);
+  res.sendStatus(204);
+});
+
+router.post("/conversations/:id/messages", async (req, res) => {
+  await membership(req.params.id, req.user._id);
+  let msg;
+  await mongoose.connection.transaction(async (session) => {
+    msg = await Message.findOne({
+      conversationId: req.params.id,
+      senderId: req.user._id,
+      clientMessageId: req.body.clientMessageId,
+    }).session(session);
+    if (msg) return;
+    const a = await Attachment.findOne({
+      _id: req.body.attachmentId,
+      uploadedBy: req.user._id,
+      conversationId: req.params.id,
+      status: "ready",
+    }).session(session);
+    if (!a) fail(422, "Attachment not ready");
+    const c = await Conversation.findByIdAndUpdate(
+      req.params.id,
+      { $inc: { nextSeq: 1 } },
+      { returnDocument: "after", session },
+    );
+    [msg] = await Message.create(
+      [
+        {
+          conversationId: c._id,
+          senderId: req.user._id,
+          seq: c.nextSeq,
+          type: "attachment",
+          content: a.originalName,
+          clientMessageId: req.body.clientMessageId,
+        },
+      ],
+      { session, ordered: true },
+    );
+    a.messageId = msg._id;
+    a.status = "attached";
+    await a.save({ session });
+    await Conversation.updateOne(
+      { _id: c._id },
+      { $set: { lastMessageId: msg._id, lastMessageAt: msg.createdAt } },
+      { session },
+    );
+  });
+  await notify(req, req.params.id, "message.created", msg);
+  res.status(201).json(msg);
+});
+
+router.get("/messages/:id/attachments", async (req, res) => {
+  const m = await Message.findById(req.params.id);
+  if (!m) fail(404, "Not found");
+  await membership(m.conversationId, req.user._id);
+  res.json(m.recalledAt ? [] : await Attachment.find({ messageId: m._id }));
+});
+
+router.post("/messages/:id/forwards", async (req, res) => {
+  const source = await Message.findById(req.params.id);
+  if (!source || source.recalledAt) fail(404, "Not found");
+  await membership(source.conversationId, req.user._id);
+  await membership(req.body.conversationId, req.user._id);
+
+  let msg;
+  await mongoose.connection.transaction(async (session) => {
+    msg = await Message.findOne({
+      conversationId: req.body.conversationId,
+      senderId: req.user._id,
+      clientMessageId: req.body.clientMessageId,
+    }).session(session);
+    if (msg) return;
+    const c = await Conversation.findByIdAndUpdate(
+      req.body.conversationId,
+      { $inc: { nextSeq: 1 } },
+      { returnDocument: "after", session },
+    );
+    [msg] = await Message.create(
+      [
+        {
+          conversationId: c._id,
+          senderId: req.user._id,
+          seq: c.nextSeq,
+          type: source.type,
+          content: source.content,
+          forwardedFromId: source._id,
+          clientMessageId: req.body.clientMessageId,
+        },
+      ],
+      { session, ordered: true },
+    );
+    const files = await Attachment.find({ messageId: source._id }).session(
+      session,
+    );
+    for (const file of files) {
+      const objectKey = randomUUID();
+      await copyFile(
+        path.join(uploads, file.objectKey),
+        path.join(uploads, objectKey),
+      );
+      await Attachment.create(
+        [
+          {
+            uploadedBy: req.user._id,
+            conversationId: c._id,
+            messageId: msg._id,
+            purpose: "message",
+            objectKey,
+            originalName: file.originalName,
+            mimeType: file.mimeType,
+            sizeBytes: file.sizeBytes,
+            status: "attached",
+          },
+        ],
+        { session, ordered: true },
+      );
+    }
+    await Conversation.updateOne(
+      { _id: c._id },
+      { $set: { lastMessageId: msg._id, lastMessageAt: msg.createdAt } },
+      { session },
+    );
+  });
+  await notify(req, msg.conversationId, "message.created", msg);
+  res.status(201).json(msg);
+});
+router.get("/messages/:id", async (req, res) => {
+  const message = await Message.findById(req.params.id);
+  if (!message) fail(404, "Not found");
+  await membership(message.conversationId, req.user._id);
+  res.json(message);
+});

@@ -1,0 +1,19 @@
+import { Router } from "express";
+import { requireAuth } from "../../shared/middleware/auth.js";
+import { router as usersRouter } from "../users/users.routes.js";
+import { router as friendsRouter } from "../friends/friends.routes.js";
+import { router as conversationsRouter } from "../conversations/conversations.routes.js";
+import { router as messagesRouter } from "../messages/messages.routes.js";
+import { router as groupsRouter } from "../groups/groups.routes.js";
+import { router as filesRouter } from "../files/files.routes.js";
+export { membership } from "../../shared/chat-access.js";
+export const chatRouter = Router();
+chatRouter.use(
+  requireAuth,
+  usersRouter,
+  friendsRouter,
+  conversationsRouter,
+  messagesRouter,
+  groupsRouter,
+  filesRouter,
+);

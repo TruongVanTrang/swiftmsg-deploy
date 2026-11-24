@@ -1,0 +1,1145 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"error":"#ba1a1a","primary-fixed-dim":"#aec6ff","tertiary-fixed-dim":"#ffb695","inverse-on-surface":"#eff1f4","surface-container":"#eceef1","on-error-container":"#93000a","primary-fixed":"#d8e2ff","secondary":"#006b59","inverse-surface":"#2d3133","on-primary":"#ffffff","outline-variant":"#c2c6d6","on-tertiary-fixed":"#351000","surface-container-high":"#e6e8eb","on-primary-container":"#e6ecff","on-secondary-container":"#00725f","primary-container":"#0866d9","outline":"#727785","surface-variant":"#e0e3e6","surface-container-low":"#f2f4f7","on-secondary-fixed":"#00201a","on-primary-fixed":"#001a42","error-container":"#ffdad6","on-tertiary-container":"#ffe8df","surface-bright":"#f7f9fc","secondary-fixed":"#7cf8da","tertiary-fixed":"#ffdbcc","surface-container-lowest":"#ffffff","surface-dim":"#d8dadd","on-surface-variant":"#424754","surface-tint":"#005ac3","on-surface":"#191c1e","primary":"#004fac","tertiary":"#8f3700","secondary-container":"#7cf8da","inverse-primary":"#aec6ff","secondary-fixed-dim":"#5ddbbe","on-background":"#191c1e","on-tertiary":"#ffffff","background":"#f7f9fc","on-error":"#ffffff","on-secondary":"#ffffff","surface":"#f7f9fc","on-tertiary-fixed-variant":"#7b2e00","on-secondary-fixed-variant":"#005143","tertiary-container":"#b64800","on-primary-fixed-variant":"#004395","surface-container-highest":"#e0e3e6"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{"margin":"1rem","space-sm":"0.5rem","space-md":"0.75rem","space-xl":"1.5rem","space-xs":"0.25rem","gutter":"1rem","space-lg":"1rem"},fontFamily:{"headline-lg":["Inter"],"label-lg":["Inter"],"label-sm":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"label-md":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"headline-sm":["Inter"]},fontSize:{"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"700"}],"label-lg":["14px",{"lineHeight":"18px","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"headline-md":["18px",{"lineHeight":"24px","letterSpacing":"-0.01em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","fontWeight":"500"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"body-sm":["13px",{"lineHeight":"18px","fontWeight":"400"}],"headline-sm":["16px",{"lineHeight":"22px","letterSpacing":"-0.005em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface-container-low font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-16 bg-primary-container z-50 flex flex-col items-center justify-between py-space-lg select-none shadow-[0_1px_8px_rgba(0,0,0,0.08)]"><div class="flex flex-col items-center gap-space-lg w-full"><div class="relative group cursor-pointer"><div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-on-primary ring-2 ring-on-primary/20"><span class="material-symbols-outlined text-[20px]">person</span></div><span class="absolute bottom-0 right-0 w-3 h-3 bg-secondary rounded-full ring-2 ring-primary-container"></span><div class="absolute left-full ml-space-md top-1/2 -translate-y-1/2 px-space-sm py-space-xs bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm rounded shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50">Tài khoản</div></div><nav class="flex flex-col items-center gap-space-sm w-full px-space-xs" data-active-classes="bg-on-primary/20 text-on-primary"><div class="relative group w-full flex justify-center"><a aria-current="page" class="relative w-12 h-12 flex items-center justify-center rounded-xl transition-all bg-on-primary/20 text-on-primary" data-path="messages" href="#"><span class="material-symbols-outlined text-[26px]">chat</span><span class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 bg-error text-on-error font-label-sm text-label-sm rounded-full flex items-center justify-center font-bold">5</span></a><div class="absolute left-full ml-space-md top-1/2 -translate-y-1/2 px-space-sm py-space-xs bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm rounded shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50">Tin nhắn</div></div><div class="relative group w-full flex justify-center"><a class="relative w-12 h-12 flex items-center justify-center rounded-xl text-on-primary/75 hover:bg-on-primary/10 hover:text-on-primary transition-all" data-path="contacts" href="#"><span class="material-symbols-outlined text-[26px]">contact_page</span></a><div class="absolute left-full ml-space-md top-1/2 -translate-y-1/2 px-space-sm py-space-xs bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm rounded shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50">Danh bạ</div></div></nav></div><div class="flex flex-col items-center gap-space-sm w-full px-space-xs"><div class="relative group w-full flex justify-center"><a class="w-12 h-12 flex items-center justify-center rounded-xl text-on-primary/75 hover:bg-on-primary/10 hover:text-on-primary transition-all" data-path="settings" href="#"><span class="material-symbols-outlined text-[26px]">settings</span></a><div class="absolute left-full ml-space-md bottom-2 px-space-sm py-space-xs bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm rounded shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50">Hồ sơ và cài đặt</div></div></div></aside><div class="pl-16 min-h-screen bg-surface-container-low"><main class="w-full"><div class="flex flex-col w-full h-[calc(100vh)] overflow-hidden font-body-md text-on-surface bg-surface-container-low select-none">
+<!-- BANNER CẢNH BÁO MÔ PHỎNG / CONTROLS TEST NHANH -->
+
+<!-- BANNER MÔ PHỎNG MẤT KẾT NỐI (Ẩn theo mặc định) -->
+<div class="hidden h-8 bg-error-container text-on-error-container px-space-md flex items-center justify-between text-label-md font-label-md flex-shrink-0 shadow-inner" id="connection-banner">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">wifi_off</span>
+<span>Đang cố gắng kết nối lại máy chủ tin nhắn... (Thử lại sau 4s)</span>
+</div>
+<button class="underline font-bold hover:opacity-80" onclick="toggleConnectionAlert()">Đóng cảnh báo</button>
+</div>
+<!-- TOAST NOTIFICATION CONTAINER -->
+<div class="fixed top-12 right-6 z-50 transform translate-y-[-100px] opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 bg-surface-container-lowest p-space-md rounded-xl shadow-xl max-w-sm" id="toast-notify">
+<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold flex-shrink-0">
+      NM
+    </div>
+<div class="flex-1 min-w-0">
+<div class="font-label-md text-label-md font-bold text-on-surface truncate">Nguyễn Mai • Dự án Thiết kế UI/UX</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">"Vừa gửi một ảnh mockup mới vào nhóm!"</div>
+</div>
+<button class="text-outline hover:text-on-surface" onclick="closeToast()">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- KHUNG CHÍNH 3 CỘT (DANH SÁCH - CHAT - THÔNG TIN) -->
+<div class="flex-1 flex overflow-hidden w-full relative">
+<!-- ==================== CỘT 1: DANH SÁCH HỘI THOẠI (~340px) ==================== -->
+<section class="w-[340px] flex-shrink-0 bg-surface-container-lowest flex flex-col h-full shadow-[1px_0_0_0_#e6e8eb] z-10">
+<!-- Header Tìm kiếm + Tạo nhóm -->
+<div class="p-space-md pb-space-sm flex items-center gap-space-sm">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
+<input class="w-full h-9 pl-9 pr-7 rounded-lg bg-surface-container-low text-on-surface placeholder:text-outline font-body-md text-body-md focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_1.5px_#0866d9] transition-all" id="chat-search-input" oninput="handleSearchList(this.value)" placeholder="Tìm kiếm hội thoại..." type="text">
+<button class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface" id="clear-search-btn" onclick="clearSearchInput()">
+<span class="material-symbols-outlined text-[16px]">cancel</span>
+</button>
+</div>
+<button class="w-9 h-9 flex items-center justify-center rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors" onclick="toggleModal('modal-create-group')" title="Tạo nhóm trò chuyện mới">
+<span class="material-symbols-outlined text-[20px]">group_add</span>
+</button>
+</div>
+<!-- Tabs Phân Loại: Tất cả / Người lạ -->
+<div class="px-space-md flex items-center gap-space-lg text-label-md font-label-md">
+<button class="py-2.5 relative font-bold text-primary transition-colors flex items-center gap-1.5" id="tab-btn-all" onclick="switchConversationTab('all')">
+<span>Tất cả</span>
+<span class="px-1.5 py-0.2 rounded-full bg-error text-on-error font-label-sm text-label-sm">3</span>
+<span class="absolute bottom-0 left-0 w-full h-[3px] bg-primary-container rounded-t" id="indicator-all"></span>
+</button>
+<button class="py-2.5 relative text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5" id="tab-btn-stranger" onclick="switchConversationTab('stranger')">
+<span>Người lạ</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm">1</span>
+<span class="hidden absolute bottom-0 left-0 w-full h-[3px] bg-primary-container rounded-t" id="indicator-stranger"></span>
+</button>
+</div>
+<!-- Thanh bộ lọc phụ (Chưa đọc + Sắp xếp) -->
+<div class="px-space-md py-1.5 bg-surface-container-low flex items-center justify-between text-label-sm font-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high flex items-center gap-1 transition-colors" id="filter-unread-toggle" onclick="toggleUnreadOnly()">
+<span>Chưa đọc</span>
+</button>
+<button class="px-2 py-1 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors">
+            Phân loại
+          </button>
+</div>
+<div class="relative group cursor-pointer flex items-center gap-0.5 text-on-surface hover:text-primary">
+<span>Mới nhất</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</div>
+</div>
+<!-- VÙNG DANH SÁCH CUỘC TRÒ CHUYỆN (Scrollable) -->
+<div class="flex-1 overflow-y-auto divide-y-0" id="chat-list-container">
+<!-- ITEM 1: [ĐANG CHỌN] NHÓM DỰ ÁN UI/UX -->
+<article class="conversation-item active cursor-pointer p-space-md flex items-center gap-3 bg-[#ebf4ff] shadow-[inset_4px_0_0_0_#0866d9] hover:bg-[#e2eeff] transition-all" onclick="selectChat(this, 'Dự án Thiết kế UI/UX', '5 thành viên • Trực tuyến 3/5')">
+<div class="relative flex-shrink-0">
+<!-- Icon Nhóm Đại Diện Vector -->
+<div class="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center text-primary-container font-headline-sm font-bold shadow-sm">
+<span class="material-symbols-outlined text-[24px]">diversity_3</span>
+</div>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-secondary rounded-full ring-2 ring-surface-container-lowest" title="3 người đang online"></span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<div class="flex items-center gap-1 min-w-0">
+<span class="font-label-lg text-label-lg font-bold text-on-surface truncate">Dự án Thiết kế UI/UX</span>
+<span class="material-symbols-outlined text-[15px] text-tertiary" title="Đã ghim lên đầu">push_pin</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-semibold flex-shrink-0">10:42</span>
+</div>
+<div class="flex items-center justify-between">
+<p class="font-body-sm text-body-sm text-on-surface font-medium truncate pr-2">
+<span class="font-bold text-primary">Trần Quân:</span> Mọi người xem file đính kèm nhé
+              </p>
+<span class="min-w-[18px] h-[18px] px-1 bg-primary-container text-on-primary font-label-sm text-label-sm rounded-full flex items-center justify-center font-bold flex-shrink-0">
+                2
+              </span>
+</div>
+</div>
+</article>
+<!-- ITEM 2: BẠN BÈ - NGUYỄN MINH ANH -->
+<article class="conversation-item cursor-pointer p-space-md flex items-center gap-3 hover:bg-surface-container-low transition-colors" onclick="selectChat(this, 'Nguyễn Minh Anh', 'Vừa truy cập 5 phút trước')">
+<div class="relative flex-shrink-0">
+<div class="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container font-headline-sm font-bold">
+              MA
+            </div>
+<span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-secondary rounded-full ring-2 ring-surface-container-lowest" title="Đang trực tuyến"></span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-label-lg text-label-lg font-semibold text-on-surface truncate">Nguyễn Minh Anh</span>
+<span class="font-label-sm text-label-sm text-outline flex-shrink-0">09:15</span>
+</div>
+<div class="flex items-center justify-between">
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate pr-2 flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-primary">done_all</span>
+<span>Bạn gửi ảnh này đẹp quá!</span>
+</p>
+</div>
+</div>
+</article>
+<!-- ITEM 3: BẠN BÈ - LÊ HOÀNG LONG -->
+<article class="conversation-item cursor-pointer p-space-md flex items-center gap-3 hover:bg-surface-container-low transition-colors" onclick="selectChat(this, 'Lê Hoàng Long', 'Trực tuyến hôm qua')">
+<div class="relative flex-shrink-0">
+<div class="w-12 h-12 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed font-headline-sm font-bold">
+              HL
+            </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-label-lg text-label-lg font-semibold text-on-surface truncate">Lê Hoàng Long</span>
+<span class="font-label-sm text-label-sm text-outline flex-shrink-0">Hôm qua</span>
+</div>
+<div class="flex items-center justify-between">
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate pr-2">
+                Tối nay hẹn nhau cà phê bàn việc nhé
+              </p>
+</div>
+</div>
+</article>
+<!-- ITEM 4: HỘI THOẠI KHÁC -->
+<article class="conversation-item cursor-pointer p-space-md flex items-center gap-3 hover:bg-surface-container-low transition-colors" onclick="selectChat(this, 'Cộng đồng Frontend VN', '1.4k thành viên')">
+<div class="relative flex-shrink-0">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant font-headline-sm font-bold">
+<span class="material-symbols-outlined text-[24px]">terminal</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-label-lg text-label-lg font-semibold text-on-surface truncate">Cộng đồng Frontend VN</span>
+<span class="font-label-sm text-label-sm text-outline flex-shrink-0">T3</span>
+</div>
+<div class="flex items-center justify-between">
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate pr-2">
+                Hải Đăng: Có ai dùng thử bản Tailwind mới chưa?
+              </p>
+<span class="min-w-[18px] h-[18px] px-1 bg-surface-container-highest text-on-surface font-label-sm text-label-sm rounded-full flex items-center justify-center font-bold flex-shrink-0">
+                5+
+              </span>
+</div>
+</div>
+</article>
+</div>
+<!-- VÙNG DANH SÁCH CHO TAB NGƯỜI LẠ (ẨN BAN ĐẦU) -->
+<div class="hidden flex-1 overflow-y-auto" id="stranger-list-container">
+<div class="p-space-sm bg-surface-container-low text-label-sm font-label-sm text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary">info</span>
+<span>Tin nhắn từ người chưa lưu trong danh bạ</span>
+</div>
+<article class="conversation-item cursor-pointer p-space-md flex items-center gap-3 hover:bg-surface-container-low transition-colors" onclick="selectChat(this, 'Hoàng Yến (Người lạ)', 'Chưa lưu trong danh bạ')">
+<div class="relative flex-shrink-0">
+<div class="w-12 h-12 rounded-full bg-primary-fixed-dim flex items-center justify-center text-primary font-headline-sm font-bold">
+              HY
+            </div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between mb-0.5">
+<span class="font-label-lg text-label-lg font-semibold text-on-surface truncate">Hoàng Yến (Người lạ)</span>
+<span class="font-label-sm text-label-sm text-outline flex-shrink-0">08:30</span>
+</div>
+<div class="flex items-center justify-between">
+<p class="font-body-sm text-body-sm text-on-surface font-semibold truncate pr-2">
+                Chào bạn, mình muốn hỏi thông tin dự án...
+              </p>
+<span class="min-w-[18px] h-[18px] px-1 bg-error text-on-error font-label-sm text-label-sm rounded-full flex items-center justify-center font-bold flex-shrink-0">
+                1
+              </span>
+</div>
+</div>
+</article>
+</div>
+<!-- TRẠNG THÁI RỖNG / TÌM KIẾM KHÔNG THẤY -->
+<div class="hidden flex-1 flex flex-col items-center justify-center p-space-xl text-center" id="search-empty-state">
+<span class="material-symbols-outlined text-[48px] text-outline-variant mb-2">search_off</span>
+<h4 class="font-headline-sm text-headline-sm text-on-surface font-semibold mb-1">Không tìm thấy hội thoại</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-[200px]">Hãy thử tìm kiếm với tên người gửi hoặc số điện thoại khác.</p>
+</div>
+</section>
+<!-- ==================== CỘT 2: KHUNG CHAT LỚN Ở GIỮA (FLEX-1) ==================== -->
+<main class="flex-1 bg-[#f3f5f8] flex flex-col h-full overflow-hidden relative">
+<!-- HEADER KHUNG CHAT (Cao 64px) -->
+<header class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-sm z-20 flex-shrink-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative flex-shrink-0 cursor-pointer" onclick="toggleSidebarInfo()">
+<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary-container font-headline-sm font-bold">
+<span class="material-symbols-outlined text-[22px]">diversity_3</span>
+</div>
+<span class="absolute bottom-0 right-0 w-3 h-3 bg-secondary rounded-full ring-2 ring-surface-container-lowest"></span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface truncate" id="current-chat-title">Dự án Thiết kế UI/UX</h2>
+
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate" id="current-chat-subtitle">
+              5 thành viên&nbsp;</p>
+</div>
+</div>
+<!-- Tiện ích Header: Tìm kiếm, Gọi video, Mở bảng info -->
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-surface-container hover:text-on-surface transition-colors" onclick="toggleModal('modal-search-chat')" title="Tìm kiếm tin nhắn">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</button>
+<button class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-surface-container hover:text-on-surface transition-colors" title="Cuộc gọi thoại nhóm">
+<span class="material-symbols-outlined text-[20px]">call</span>
+</button>
+<button class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-surface-container hover:text-on-surface transition-colors" title="Cuộc gọi video">
+<span class="material-symbols-outlined text-[20px]">videocam</span>
+</button>
+<div class="h-6 w-[1px] bg-surface-variant mx-1"></div>
+<button class="w-9 h-9 rounded-full flex items-center justify-center bg-primary-fixed text-primary font-bold transition-colors" id="btn-toggle-info" onclick="toggleSidebarInfo()" title="Thông tin hội thoại">
+<span class="material-symbols-outlined text-[20px]">dock_to_left</span>
+</button>
+</div>
+</header>
+<!-- THANH GHIM TIN NHẮN (PINNED BAR) -->
+<div class="h-10 px-space-md bg-surface-container-lowest shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between text-body-sm font-body-sm z-10 flex-shrink-0 border-t border-surface-container">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-tertiary text-[18px] flex-shrink-0">push_pin</span>
+<span class="font-bold text-on-surface text-label-sm font-label-sm flex-shrink-0">Tin ghim:</span>
+<p class="truncate text-on-surface-variant">
+            Kế hoạch triển khai Sprint 3 và deadline nộp mockup thứ 6 tuần này
+          </p>
+</div>
+<button class="flex-shrink-0 ml-2 px-2 py-1 rounded text-primary hover:bg-primary-fixed font-label-sm text-label-sm font-bold flex items-center gap-1 transition-colors" onclick="toggleModal('modal-search-chat')">
+<span>2 tin ghim</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</button>
+</div>
+<!-- KHU VỰC LỊCH SỬ TIN NHẮN (VIRTUALIZED / SCROLL VIEW) -->
+<div class="flex-1 overflow-y-auto p-space-lg flex flex-col gap-3 relative" id="messages-scroll-area">
+<!-- Nút tải thêm tin cũ -->
+<div class="flex justify-center mb-2">
+<button class="px-3 py-1 bg-surface-container rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm flex items-center gap-1 transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[16px]">history</span>
+<span>Tải thêm tin nhắn cũ</span>
+</button>
+</div>
+<!-- Phân cách ngày: Hôm nay -->
+<div class="flex items-center justify-center my-1">
+<span class="px-3 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm shadow-sm">
+            Hôm nay, 24 Tháng 10, 2024
+          </span>
+</div>
+<!-- MSG 1: NGƯỜI KHÁC - TRẦN QUÂN (TRƯỞNG NHÓM) -->
+<div class="flex items-start gap-2.5 max-w-[78%] group relative">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-label-md font-bold flex-shrink-0 mt-1 shadow-sm">
+            TQ
+          </div>
+<div class="flex flex-col items-start min-w-0">
+<span class="font-label-sm text-label-sm font-bold text-primary mb-1 flex items-center gap-1.5">
+              Trần Quân
+              <span class="px-1.5 py-0.2 rounded bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold">Trưởng nhóm</span>
+</span>
+<!-- Bubble -->
+<div class="bg-surface-container-lowest text-on-surface rounded-xl rounded-tl-sm px-3.5 py-2.5 shadow-sm">
+<p class="font-body-md text-body-md leading-relaxed">Chào cả nhóm, hôm nay chúng ta hoàn thiện giao diện chat nhé!</p>
+<div class="flex justify-end mt-1">
+<span class="font-label-sm text-label-sm text-outline">10:15</span>
+</div>
+</div>
+</div>
+<!-- Menu hover tương tác -->
+<div class="hidden group-hover:flex items-center gap-1 bg-surface-container-lowest px-1.5 py-1 rounded-lg shadow-md absolute -top-3 left-44 z-10">
+<button class="hover:bg-surface-container p-1 rounded text-primary text-[14px]" title="Thích">👍</button>
+<button class="hover:bg-surface-container p-1 rounded text-error text-[14px]" title="Thả tim">❤️</button>
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="quoteMessage('Chào cả nhóm, hôm nay chúng ta hoàn thiện giao diện chat nhé!', 'Trần Quân')" title="Trả lời">
+<span class="material-symbols-outlined text-[16px]">reply</span>
+</button>
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="toggleModal('modal-forward')" title="Chuyển tiếp">
+<span class="material-symbols-outlined text-[16px]">forward</span>
+</button>
+</div>
+</div>
+<!-- MSG 2: NGUYỄN MAI - GỬI ẢNH MOCKUP -->
+<div class="flex items-start gap-2.5 max-w-[78%] group relative">
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container font-label-md font-bold flex-shrink-0 mt-1 shadow-sm">
+            NM
+          </div>
+<div class="flex flex-col items-start min-w-0">
+<span class="font-label-sm text-label-sm font-bold text-secondary mb-1">Nguyễn Mai</span>
+<div class="bg-surface-container-lowest p-2 rounded-xl rounded-tl-sm shadow-sm">
+<p class="font-body-md text-body-md mb-2 text-on-surface">Mình vừa phác thảo xong bố cục 3 cột, mọi người xem thử:</p>
+<!-- Thumbnail ảnh mockup (SVG illustration chuyên nghiệp dạng dashboard) -->
+<div class="relative rounded-lg overflow-hidden w-64 h-40 bg-surface-container flex flex-col justify-between p-3 cursor-pointer group/img shadow-inner">
+<div class="flex items-center justify-between border-b border-outline-variant/30 pb-1.5">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+</div>
+<span class="text-[11px] font-mono text-outline">UI_Mockup_ChatWeb.png</span>
+</div>
+<div class="flex gap-2 h-20 items-end">
+<div class="w-12 h-14 bg-primary/20 rounded"></div>
+<div class="flex-1 h-20 bg-primary-container/30 rounded flex flex-col justify-end p-1.5 gap-1">
+<div class="w-20 h-2 bg-primary rounded"></div>
+<div class="w-28 h-2 bg-on-primary-container rounded"></div>
+</div>
+<div class="w-14 h-16 bg-surface-container-highest rounded"></div>
+</div>
+<div class="flex items-center justify-between text-[11px] text-outline">
+<span>1440 × 900 px • 1.2 MB</span>
+<span class="material-symbols-outlined text-[16px] text-primary group-hover/img:scale-110 transition-transform">zoom_in</span>
+</div>
+</div>
+<div class="flex justify-end mt-1.5">
+<span class="font-label-sm text-label-sm text-outline">10:20</span>
+</div>
+</div>
+</div>
+<!-- Menu hover tương tác -->
+<div class="hidden group-hover:flex items-center gap-1 bg-surface-container-lowest px-1.5 py-1 rounded-lg shadow-md absolute -top-3 left-44 z-10">
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="quoteMessage('[Hình ảnh đính kèm]', 'Nguyễn Mai')" title="Trả lời">
+<span class="material-symbols-outlined text-[16px]">reply</span>
+</button>
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="toggleModal('modal-forward')" title="Chuyển tiếp">
+<span class="material-symbols-outlined text-[16px]">forward</span>
+</button>
+</div>
+</div>
+<!-- MSG 3: PHẠM ĐỨC - TỆP ĐÍNH KÈM PDF -->
+<div class="flex items-start gap-2.5 max-w-[78%] group relative">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed font-label-md font-bold flex-shrink-0 mt-1 shadow-sm">
+            PĐ
+          </div>
+<div class="flex flex-col items-start min-w-0">
+<span class="font-label-sm text-label-sm font-bold text-tertiary mb-1">Phạm Đức</span>
+<div class="bg-surface-container-lowest p-3 rounded-xl rounded-tl-sm shadow-sm flex items-center gap-3">
+<div class="w-12 h-12 rounded-lg bg-error-container text-error flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[28px]">picture_as_pdf</span>
+</div>
+<div class="min-w-0 pr-2">
+<div class="font-label-md text-label-md font-bold text-on-surface truncate max-w-[210px]" title="Tai_lieu_dac_ta_ChatWeb_v2.pdf">
+                  Tai_lieu_dac_ta_ChatWeb_v2.pdf
+                </div>
+<div class="font-body-sm text-body-sm text-outline flex items-center gap-1 mt-0.5">
+<span>12.4 MB</span>
+<span>•</span>
+<span class="text-secondary font-medium">Đã quét an toàn</span>
+</div>
+</div>
+<button class="w-9 h-9 rounded-full bg-surface-container hover:bg-primary-fixed hover:text-primary flex items-center justify-center text-on-surface transition-colors flex-shrink-0" title="Tải về máy tính">
+<span class="material-symbols-outlined text-[20px]">download</span>
+</button>
+</div>
+<span class="font-label-sm text-label-sm text-outline mt-1 self-end">10:25</span>
+</div>
+</div>
+<!-- MSG 4: TIN THU HỒI TỪ THÀNH VIÊN KHÁC -->
+<div class="flex items-start gap-2.5 max-w-[78%]">
+<div class="w-8 h-8 rounded-full bg-surface-variant flex items-center justify-center text-on-surface-variant font-label-md font-bold flex-shrink-0 mt-1">
+            LT
+          </div>
+<div class="flex flex-col items-start">
+<span class="font-label-sm text-label-sm font-medium text-outline mb-1">Lê Tuấn</span>
+<div class="bg-surface-container-high/60 text-outline px-3.5 py-2 rounded-xl rounded-tl-sm flex items-center gap-1.5 italic font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px]">undo</span>
+<span>Tin nhắn đã được thu hồi</span>
+</div>
+</div>
+</div>
+<!-- MSG 5: TIN CỦA CHÍNH MÌNH (CĂN PHẢI) - CÓ TRẢ LỜI & CHUYỂN TIẾP -->
+<div class="flex items-end justify-end gap-2 max-w-[78%] self-end group relative">
+<!-- Menu hover tương tác cho tin của mình -->
+<div class="hidden group-hover:flex items-center gap-1 bg-surface-container-lowest px-1.5 py-1 rounded-lg shadow-md absolute -top-4 right-20 z-10">
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="quoteMessage('Tôi đang kiểm tra lại các trạng thái lỗi và thanh ghim', 'Bạn')" title="Trả lời">
+<span class="material-symbols-outlined text-[16px]">reply</span>
+</button>
+<button class="hover:bg-surface-container p-1 rounded text-on-surface-variant" onclick="toggleModal('modal-forward')" title="Chuyển tiếp">
+<span class="material-symbols-outlined text-[16px]">forward</span>
+</button>
+<button class="hover:bg-error-container p-1 rounded text-error" title="Thu hồi tin">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+</button>
+</div>
+<div class="flex flex-col items-end min-w-0">
+<div class="flex items-center gap-1 text-[11px] font-label-sm text-on-surface-variant mb-1">
+<span class="material-symbols-outlined text-[14px]">forward</span>
+<span>Đã chuyển tiếp</span>
+</div>
+<!-- Bubble tin đi (Màu primary #0866D9) -->
+<div class="bg-primary-container text-on-primary rounded-xl rounded-tr-sm px-3.5 py-2.5 shadow-sm max-w-full">
+<!-- Hộp trích dẫn (Quote Preview) -->
+<div class="bg-black/15 rounded px-2.5 py-1.5 mb-2 border-l-2 border-on-primary/60 text-left">
+<span class="font-label-sm text-label-sm font-bold text-on-primary/90 block">Trần Quân</span>
+<p class="font-body-sm text-body-sm text-on-primary/80 truncate">Chào cả nhóm, hôm nay chúng ta hoàn thiện giao diện chat nhé!</p>
+</div>
+<p class="font-body-md text-body-md leading-relaxed">Tôi đang kiểm tra lại các trạng thái lỗi và thanh ghim.</p>
+<div class="flex items-center justify-end gap-1 mt-1 text-on-primary/75">
+<span class="font-label-sm text-label-sm">10:35</span>
+<span class="material-symbols-outlined text-[15px] text-secondary-fixed">done_all</span>
+</div>
+</div>
+</div>
+</div>
+<!-- MSG 6: TIN MỚI NHẤT CỦA TRẦN QUÂN (TƯƠNG ỨNG TRÊN DANH SÁCH) -->
+<div class="flex items-start gap-2.5 max-w-[78%] group relative">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-label-md font-bold flex-shrink-0 mt-1 shadow-sm">
+            TQ
+          </div>
+<div class="flex flex-col items-start min-w-0">
+<span class="font-label-sm text-label-sm font-bold text-primary mb-1">Trần Quân</span>
+<div class="bg-surface-container-lowest text-on-surface rounded-xl rounded-tl-sm px-3.5 py-2.5 shadow-sm">
+<p class="font-body-md text-body-md leading-relaxed">Mọi người xem file đính kèm nhé</p>
+<div class="flex justify-end mt-1">
+<span class="font-label-sm text-label-sm text-outline">10:42</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- NÚT NỔI CUỘN XUỐNG ĐÁY KHI CÓ TIN MỚI -->
+<button class="absolute bottom-28 right-8 bg-surface-container-lowest text-primary shadow-lg rounded-full px-3 py-1.5 flex items-center gap-1.5 font-label-sm text-label-sm font-bold hover:bg-surface-container-high transition-all border border-surface-container" id="scroll-bottom-badge" onclick="scrollToBottom()">
+<span class="material-symbols-outlined text-[16px] animate-bounce">arrow_downward</span>
+<span>2 tin mới</span>
+</button>
+<!-- KHUNG SOẠN THẢO TIN NHẮN (BOTTOM COMPOSER) -->
+<footer class="bg-surface-container-lowest border-t border-surface-container p-space-md flex flex-col gap-2 z-20 flex-shrink-0">
+<!-- Khung xem trước Đang tải tệp (Progress 80%) -->
+<div class="flex items-center justify-between p-2 bg-surface-container-low rounded-lg border border-surface-variant text-body-sm font-body-sm" id="upload-preview-shelf">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-primary text-[22px]">draft</span>
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm font-bold truncate">Banner_QuangCao_ChatWeb.zip</div>
+<div class="w-48 bg-surface-container-highest h-1.5 rounded-full overflow-hidden mt-1">
+<div class="bg-primary-container h-full w-[80%] transition-all"></div>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-outline ml-2">80% (4.8 MB)</span>
+</div>
+<button class="text-outline hover:text-error p-1" onclick="dismissUpload()" title="Hủy tải lên">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Hộp trích dẫn đang soạn (Quote bar) - ẩn mặc định -->
+<div class="hidden items-center justify-between p-2 bg-surface-container-low rounded-lg border-l-4 border-primary text-body-sm" id="composer-quote-box">
+<div class="min-w-0">
+<div class="font-label-sm text-label-sm font-bold text-primary" id="quote-author">Trả lời</div>
+<div class="text-on-surface-variant truncate font-body-sm text-body-sm" id="quote-text">Nội dung tin nhắn...</div>
+</div>
+<button class="text-outline hover:text-on-surface p-1" onclick="cancelQuote()">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<!-- Thanh công cụ soạn thảo (Icon Actions) -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button class="w-8 h-8 rounded hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" title="Chèn biểu cảm cảm xúc (Emoji)">
+<span class="material-symbols-outlined text-[20px]">mood</span>
+</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" title="Gửi ảnh hoặc video">
+<span class="material-symbols-outlined text-[20px]">image</span>
+</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" title="Đính kèm tập tin tài liệu">
+<span class="material-symbols-outlined text-[20px]">attach_file</span>
+</button>
+<button class="w-8 h-8 rounded hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" title="Chụp ảnh màn hình">
+<span class="material-symbols-outlined text-[20px]">screenshot_monitor</span>
+</button>
+<div class="h-4 w-[1px] bg-surface-variant mx-1"></div>
+<button class="w-8 h-8 rounded hover:bg-surface-container hover:text-on-surface flex items-center justify-center transition-colors" title="Định dạng văn bản (In đậm, nghiêng)">
+<span class="material-symbols-outlined text-[20px]">format_size</span>
+</button>
+</div>
+<span class="text-label-sm font-label-sm text-outline">
+            Enter để gửi • Shift + Enter xuống dòng
+          </span>
+</div>
+<!-- Ô nhập nhiều dòng + Nút gửi -->
+<div class="flex items-end gap-2">
+<textarea class="flex-1 bg-surface-container-low rounded-xl px-3.5 py-2 text-on-surface placeholder:text-outline font-body-md text-body-md resize-none focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_1.5px_#0866d9] max-h-28 transition-all" id="message-textarea" onkeydown="handleComposerKey(event)" placeholder="Nhập tin nhắn tới Dự án Thiết kế UI/UX..." rows="2"></textarea>
+<button class="h-10 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md font-bold flex items-center gap-1.5 shadow-md transition-all active:scale-95 flex-shrink-0" id="send-message-btn" onclick="sendMessage()" title="Gửi tin nhắn">
+<span>Gửi</span>
+<span class="material-symbols-outlined text-[18px]">send</span>
+</button>
+</div>
+</footer>
+</main>
+<!-- ==================== CỘT 3: BẢNG THÔNG TIN HỘI THOẠI (~320px) ==================== -->
+<aside class="w-[320px] flex-shrink-0 bg-surface-container-lowest flex flex-col h-full shadow-[-1px_0_0_0_#e6e8eb] overflow-y-auto transition-all duration-300" id="info-sidebar">
+<!-- Header Sidebar -->
+<div class="h-16 px-space-md flex items-center justify-between border-b border-surface-container flex-shrink-0">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Thông tin nhóm</h3>
+<button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-outline hover:text-on-surface" onclick="toggleSidebarInfo()">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-lg flex flex-col items-center text-center border-b border-surface-container">
+<!-- Avatar nhóm lớn -->
+<div class="relative group cursor-pointer">
+<div class="w-20 h-20 rounded-full bg-primary-fixed flex items-center justify-center text-primary-container font-headline-lg font-bold shadow-md">
+<span class="material-symbols-outlined text-[40px]">diversity_3</span>
+</div>
+<button class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-surface-container hover:bg-primary-fixed flex items-center justify-center text-on-surface shadow" title="Thay đổi ảnh nhóm">
+<span class="material-symbols-outlined text-[16px]">photo_camera</span>
+</button>
+</div>
+<div class="mt-3 flex items-center gap-1.5">
+<h4 class="font-headline-sm text-headline-sm font-bold text-on-surface">Dự án Thiết kế UI/UX</h4>
+<button class="text-outline hover:text-primary" title="Đổi tên nhóm">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Tạo ngày 12/10/2024 bởi Trần Quân</p>
+<!-- Nút hành động nhanh -->
+<div class="flex items-center justify-center gap-4 mt-4 w-full">
+<button class="flex flex-col items-center gap-1 text-on-surface-variant hover:text-primary">
+<div class="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">notifications</span>
+</div>
+<span class="font-label-sm text-label-sm">Bật chuông</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-on-surface-variant hover:text-primary" onclick="toggleModal('modal-search-chat')">
+<div class="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</div>
+<span class="font-label-sm text-label-sm">Tìm kiếm</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-on-surface-variant hover:text-primary" onclick="toggleModal('modal-create-group')">
+<div class="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+</div>
+<span class="font-label-sm text-label-sm">Thêm bạn</span>
+</button>
+</div>
+</div>
+<!-- DANH SÁCH THÀNH VIÊN -->
+<div class="p-space-md border-b border-surface-container">
+<div class="flex items-center justify-between mb-3">
+<span class="font-label-md text-label-md font-bold text-on-surface">Thành viên nhóm (5)</span>
+<button class="text-primary hover:underline font-label-sm text-label-sm font-semibold flex items-center gap-0.5" onclick="toggleModal('modal-create-group')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Thêm</span>
+</button>
+</div>
+<div class="flex flex-col gap-2.5">
+<!-- Thành viên 1 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-label-sm">
+                TQ
+              </div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Trần Quân</span>
+<span class="font-label-sm text-label-sm text-tertiary font-bold">Trưởng nhóm</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary" title="Đang online"></span>
+</div>
+<!-- Thành viên 2 (Bạn) -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-on-primary font-bold text-label-sm">
+                Bạn
+              </div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Bạn (Tôi)</span>
+<span class="font-label-sm text-label-sm text-primary font-semibold">Phó nhóm / Quản trị</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+</div>
+<!-- Thành viên 3 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold text-label-sm">
+                NM
+              </div>
+<span class="font-label-md text-label-md font-medium text-on-surface">Nguyễn Mai</span>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+</div>
+<!-- Thành viên 4 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center font-bold text-label-sm">
+                PĐ
+              </div>
+<span class="font-label-md text-label-md font-medium text-on-surface">Phạm Đức</span>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+</div>
+<!-- Thành viên 5 -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-surface-variant text-on-surface-variant flex items-center justify-center font-bold text-label-sm">
+                LT
+              </div>
+<span class="font-label-md text-label-md font-medium text-on-surface">Lê Tuấn</span>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+</div>
+</div>
+<!-- MỤC PHÊ DUYỆT THÀNH VIÊN MỚI (DÀNH CHO QUẢN TRỊ) -->
+<div class="mt-4 p-2.5 bg-surface-container rounded-xl">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-sm text-label-sm font-bold text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">pending</span>
+              Yêu cầu chờ duyệt (1)
+            </span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed text-on-secondary font-bold text-[11px] flex items-center justify-center">
+                VĐ
+              </div>
+<div class="font-label-sm text-label-sm text-on-surface font-semibold">Vũ Đình Hải</div>
+</div>
+<div class="flex items-center gap-1">
+<button class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-sm text-[11px] font-bold hover:bg-primary" onclick="approveMember(this)" title="Chấp nhận">
+                Duyệt
+              </button>
+<button class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[11px] hover:text-error" onclick="rejectMember(this)" title="Từ chối">
+                Hủy
+              </button>
+</div>
+</div>
+</div>
+</div>
+<!-- ẢNH & VIDEO ĐÃ CHIA SẺ -->
+<div class="p-space-md border-b border-surface-container">
+<div class="flex items-center justify-between mb-2.5">
+<span class="font-label-md text-label-md font-bold text-on-surface">Ảnh &amp; Video (18)</span>
+<button class="font-label-sm text-label-sm text-primary font-medium hover:underline">Xem tất cả</button>
+</div>
+<div class="grid grid-cols-3 gap-1.5">
+<div class="h-20 bg-primary/10 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-90">
+<span class="material-symbols-outlined text-primary text-[24px]">image</span>
+</div>
+<div class="h-20 bg-secondary/10 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-90">
+<span class="material-symbols-outlined text-secondary text-[24px]">palette</span>
+</div>
+<div class="h-20 bg-tertiary/10 rounded-lg flex items-center justify-center cursor-pointer hover:opacity-90">
+<span class="material-symbols-outlined text-tertiary text-[24px]">design_services</span>
+</div>
+</div>
+</div>
+<!-- TỆP ĐÃ CHIA SẺ (FILES) -->
+<div class="p-space-md border-b border-surface-container">
+<div class="flex items-center justify-between mb-2.5">
+<span class="font-label-md text-label-md font-bold text-on-surface">Tệp đính kèm (3 files)</span>
+<button class="font-label-sm text-label-sm text-primary font-medium hover:underline">Xem tất cả</button>
+</div>
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-surface-container cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-error text-[20px]">picture_as_pdf</span>
+<div class="min-w-0 flex-1">
+<div class="font-label-sm text-label-sm font-semibold truncate">Tai_lieu_dac_ta_v2.pdf</div>
+<span class="text-[11px] text-outline">12.4 MB • 24/10/2024</span>
+</div>
+<span class="material-symbols-outlined text-outline text-[18px]">download</span>
+</div>
+<div class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-surface-container cursor-pointer transition-colors">
+<span class="material-symbols-outlined text-primary text-[20px]">folder_zip</span>
+<div class="min-w-0 flex-1">
+<div class="font-label-sm text-label-sm font-semibold truncate">Asset_Icons_Vector.zip</div>
+<span class="text-[11px] text-outline">45.1 MB • 22/10/2024</span>
+</div>
+<span class="material-symbols-outlined text-outline text-[18px]">download</span>
+</div>
+</div>
+</div>
+<!-- QUẢN TRỊ NHÓM & RỜI NHÓM -->
+<div class="p-space-md flex flex-col gap-2 mt-auto">
+<button class="w-full py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold flex items-center justify-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]">manage_accounts</span>
+<span>Chuyển quyền trưởng nhóm</span>
+</button>
+<button class="w-full py-2 rounded-lg bg-error-container text-error hover:bg-error hover:text-on-error font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+<span>Rời khỏi nhóm</span>
+</button>
+</div>
+</aside>
+</div>
+<!-- ==================== MODAL 1: TẠO NHÓM MỚI ==================== -->
+<div class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" id="modal-create-group">
+<div class="bg-surface-container-lowest w-full max-w-md rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+<div class="p-space-md border-b border-surface-container flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Tạo nhóm trò chuyện mới</h3>
+<button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-outline hover:text-on-surface" onclick="toggleModal('modal-create-group')">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-lg flex flex-col gap-4">
+<!-- Đặt tên nhóm -->
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center text-outline cursor-pointer hover:bg-surface-container-high">
+<span class="material-symbols-outlined text-[24px]">add_a_photo</span>
+</div>
+<input class="flex-1 h-10 px-3 rounded-lg bg-surface-container-low font-body-md text-body-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_1.5px_#0866d9]" placeholder="Nhập tên nhóm trò chuyện..." type="text">
+</div>
+<!-- Tìm bạn bè để thêm -->
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[18px]">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg bg-surface-container-low font-body-md text-body-md text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_1.5px_#0866d9]" placeholder="Nhập tên hoặc số điện thoại bạn bè..." type="text">
+</div>
+<!-- Tag đã chọn -->
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="text-label-sm font-label-sm text-outline">Đã chọn (2):</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm flex items-center gap-1">
+            Nguyễn Minh Anh
+            <button class="hover:opacity-75"><span class="material-symbols-outlined text-[14px]">close</span></button>
+</span>
+<span class="px-2 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm flex items-center gap-1">
+            Lê Hoàng Long
+            <button class="hover:opacity-75"><span class="material-symbols-outlined text-[14px]">close</span></button>
+</span>
+</div>
+<!-- Danh sách checkbox bạn bè -->
+<div class="max-h-48 overflow-y-auto flex flex-col gap-2 border border-surface-container rounded-lg p-2">
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center text-label-sm font-bold">MA</div>
+<span class="font-label-md text-label-md text-on-surface">Nguyễn Minh Anh</span>
+</div>
+<input checked="" class="w-4 h-4 rounded text-primary focus:ring-primary accent-primary" type="checkbox">
+</label>
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center text-label-sm font-bold">HL</div>
+<span class="font-label-md text-label-md text-on-surface">Lê Hoàng Long</span>
+</div>
+<input checked="" class="w-4 h-4 rounded text-primary focus:ring-primary accent-primary" type="checkbox">
+</label>
+<label class="flex items-center justify-between p-1.5 rounded hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-full bg-surface-variant text-on-surface-variant flex items-center justify-center text-label-sm font-bold">HY</div>
+<span class="font-label-md text-label-md text-on-surface">Hoàng Yến</span>
+</div>
+<input class="w-4 h-4 rounded text-primary focus:ring-primary accent-primary" type="checkbox">
+</label>
+</div>
+</div>
+<div class="p-space-md border-t border-surface-container flex items-center justify-end gap-2 bg-surface-container-low">
+<button class="px-4 py-2 rounded-lg text-on-surface hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors" onclick="toggleModal('modal-create-group')">
+          Hủy bỏ
+        </button>
+<button class="px-5 py-2 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-md text-label-md font-bold transition-colors" onclick="toggleModal('modal-create-group')">
+          Tạo nhóm
+        </button>
+</div>
+</div>
+</div>
+<!-- ==================== MODAL 2: TÌM TRONG CUỘC TRÒ CHUYỆN ==================== -->
+<div class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" id="modal-search-chat">
+<div class="bg-surface-container-lowest w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+<div class="p-space-md border-b border-surface-container flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Tìm kiếm trong cuộc trò chuyện</h3>
+<button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-outline hover:text-on-surface" onclick="toggleModal('modal-search-chat')">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-md">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-primary text-[20px]">search</span>
+<input class="w-full h-10 pl-10 pr-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:bg-surface-container-lowest focus:shadow-[0_0_0_1.5px_#0866d9]" placeholder="Nhập từ khóa tin nhắn cần tìm..." type="text" value="mockup">
+</div>
+<div class="mt-4 flex flex-col gap-2">
+<span class="text-label-sm font-label-sm text-outline font-semibold">Tìm thấy 3 kết quả phù hợp:</span>
+<!-- Kết quả 1 -->
+<div class="p-2.5 rounded-xl bg-surface-container hover:bg-primary-fixed/30 cursor-pointer transition-colors">
+<div class="flex items-center justify-between text-label-sm font-label-sm mb-1">
+<span class="font-bold text-on-surface">Tin ghim hệ thống</span>
+<span class="text-outline">10:00</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+              Kế hoạch triển khai Sprint 3 và deadline nộp <mark class="bg-tertiary-fixed text-on-tertiary-fixed font-bold px-1 rounded">mockup</mark> thứ 6 tuần này
+            </p>
+</div>
+<!-- Kết quả 2 -->
+<div class="p-2.5 rounded-xl bg-surface-container hover:bg-primary-fixed/30 cursor-pointer transition-colors">
+<div class="flex items-center justify-between text-label-sm font-label-sm mb-1">
+<span class="font-bold text-secondary">Nguyễn Mai</span>
+<span class="text-outline">10:20</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+              Ảnh <mark class="bg-tertiary-fixed text-on-tertiary-fixed font-bold px-1 rounded">mockup</mark> gửi trong chat: UI_Mockup_ChatWeb.png
+            </p>
+</div>
+<!-- Kết quả 3 -->
+<div class="p-2.5 rounded-xl bg-surface-container hover:bg-primary-fixed/30 cursor-pointer transition-colors">
+<div class="flex items-center justify-between text-label-sm font-label-sm mb-1">
+<span class="font-bold text-primary">Phạm Đức</span>
+<span class="text-outline">Hôm qua</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+              Đã cập nhật khung dây wireframe thành bản <mark class="bg-tertiary-fixed text-on-tertiary-fixed font-bold px-1 rounded">mockup</mark> hoàn chỉnh
+            </p>
+</div>
+</div>
+</div>
+<div class="p-space-md border-t border-surface-container flex justify-end bg-surface-container-low">
+<button class="px-4 py-2 rounded-lg bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold hover:bg-surface-variant" onclick="toggleModal('modal-search-chat')">
+          Đóng
+        </button>
+</div>
+</div>
+</div>
+<!-- ==================== MODAL 3: CHUYỂN TIẾP TIN NHẮN ==================== -->
+<div class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" id="modal-forward">
+<div class="bg-surface-container-lowest w-full max-w-sm rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+<div class="p-space-md border-b border-surface-container flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Chuyển tiếp tới...</h3>
+<button class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center text-outline hover:text-on-surface" onclick="toggleModal('modal-forward')">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-space-md flex flex-col gap-2 max-h-72 overflow-y-auto">
+<label class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container font-bold flex items-center justify-center text-label-sm">MA</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">Nguyễn Minh Anh</div>
+<div class="text-[11px] text-outline">Trực tuyến</div>
+</div>
+</div>
+<button class="px-3 py-1 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:bg-primary" onclick="sendForwardAction(this)">
+            Gửi
+          </button>
+</label>
+<label class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-bold flex items-center justify-center text-label-sm">HL</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">Lê Hoàng Long</div>
+<div class="text-[11px] text-outline">Truy cập hôm qua</div>
+</div>
+</div>
+<button class="px-3 py-1 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:bg-primary" onclick="sendForwardAction(this)">
+            Gửi
+          </button>
+</label>
+<label class="flex items-center justify-between p-2 rounded-lg hover:bg-surface-container cursor-pointer">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-full bg-surface-container-highest text-on-surface font-bold flex items-center justify-center text-label-sm">CD</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">Cộng đồng Frontend VN</div>
+<div class="text-[11px] text-outline">1.4k thành viên</div>
+</div>
+</div>
+<button class="px-3 py-1 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:bg-primary" onclick="sendForwardAction(this)">
+            Gửi
+          </button>
+</label>
+</div>
+<div class="p-space-sm border-t border-surface-container bg-surface-container-low text-center">
+<span class="text-label-sm font-label-sm text-outline">Nội dung sẽ được giữ nguyên kèm nhãn chuyển tiếp</span>
+</div>
+</div>
+</div>
+</div>
+<!-- ==================== LOGIC JAVASCRIPT MICRO-INTERACTIONS ==================== -->
+<script>
+  // Chuyển đổi Tab Tất cả / Người lạ
+  function switchConversationTab(tab) {
+    const tabAllBtn = document.getElementById('tab-btn-all');
+    const tabStrangerBtn = document.getElementById('tab-btn-stranger');
+    const indAll = document.getElementById('indicator-all');
+    const indStranger = document.getElementById('indicator-stranger');
+    const listAll = document.getElementById('chat-list-container');
+    const listStranger = document.getElementById('stranger-list-container');
+    const emptyState = document.getElementById('search-empty-state');
+
+    emptyState.classList.add('hidden');
+
+    if (tab === 'all') {
+      tabAllBtn.className = 'py-2.5 relative font-bold text-primary transition-colors flex items-center gap-1.5';
+      tabStrangerBtn.className = 'py-2.5 relative text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5';
+      indAll.classList.remove('hidden');
+      indStranger.classList.add('hidden');
+      listAll.classList.remove('hidden');
+      listStranger.classList.add('hidden');
+    } else {
+      tabStrangerBtn.className = 'py-2.5 relative font-bold text-primary transition-colors flex items-center gap-1.5';
+      tabAllBtn.className = 'py-2.5 relative text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5';
+      indStranger.classList.remove('hidden');
+      indAll.classList.add('hidden');
+      listStranger.classList.remove('hidden');
+      listAll.classList.add('hidden');
+    }
+  }
+
+  // Lọc chỉ xem tin Chưa đọc
+  let filterUnreadActive = false;
+  function toggleUnreadOnly() {
+    filterUnreadActive = !filterUnreadActive;
+    const btn = document.getElementById('filter-unread-toggle');
+    const items = document.querySelectorAll('.conversation-item');
+    
+    if (filterUnreadActive) {
+      btn.className = 'px-2 py-1 rounded-full bg-primary-container text-on-primary font-bold flex items-center gap-1 transition-colors';
+      // Ẩn các tin không có badge số
+      items.forEach(el => {
+        const badge = el.querySelector('.rounded-full.bg-primary-container, .rounded-full.bg-error');
+        if (!badge) {
+          el.classList.add('hidden');
+        }
+      });
+    } else {
+      btn.className = 'px-2 py-1 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high flex items-center gap-1 transition-colors';
+      items.forEach(el => el.classList.remove('hidden'));
+    }
+  }
+
+  // Tìm kiếm danh sách hội thoại
+  function handleSearchList(query) {
+    const clearBtn = document.getElementById('clear-search-btn');
+    const items = document.querySelectorAll('.conversation-item');
+    const emptyState = document.getElementById('search-empty-state');
+    const listAll = document.getElementById('chat-list-container');
+    const q = query.toLowerCase().trim();
+
+    if (q.length > 0) {
+      clearBtn.classList.remove('hidden');
+    } else {
+      clearBtn.classList.add('hidden');
+    }
+
+    let matchCount = 0;
+    items.forEach(el => {
+      const text = el.innerText.toLowerCase();
+      if (text.includes(q)) {
+        el.classList.remove('hidden');
+        matchCount++;
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+
+    if (matchCount === 0 && q.length > 0) {
+      emptyState.classList.remove('hidden');
+      listAll.classList.add('hidden');
+    } else {
+      emptyState.classList.add('hidden');
+      listAll.classList.remove('hidden');
+    }
+  }
+
+  function clearSearchInput() {
+    const input = document.getElementById('chat-search-input');
+    input.value = '';
+    handleSearchList('');
+  }
+
+  // Chọn hội thoại trong danh sách
+  function selectChat(element, title, subtitle) {
+    document.querySelectorAll('.conversation-item').forEach(el => {
+      el.classList.remove('active', 'bg-[#ebf4ff]', 'shadow-[inset_4px_0_0_0_#0866d9]');
+      el.classList.add('hover:bg-surface-container-low');
+    });
+
+    element.classList.add('active', 'bg-[#ebf4ff]', 'shadow-[inset_4px_0_0_0_#0866d9]');
+    element.classList.remove('hover:bg-surface-container-low');
+
+    document.getElementById('current-chat-title').innerText = title;
+    document.getElementById('current-chat-subtitle').innerText = subtitle;
+    
+    // Tự động xoá badge chưa đọc nếu có
+    const badge = element.querySelector('.min-w-\\[18px\\]');
+    if (badge) {
+      badge.remove();
+    }
+  }
+
+  // Bật/tắt Sidebar thông tin bên phải
+  function toggleSidebarInfo() {
+    const sidebar = document.getElementById('info-sidebar');
+    const btn = document.getElementById('btn-toggle-info');
+    if (sidebar.classList.contains('hidden')) {
+      sidebar.classList.remove('hidden');
+      btn.className = 'w-9 h-9 rounded-full flex items-center justify-center bg-primary-fixed text-primary font-bold transition-colors';
+    } else {
+      sidebar.classList.add('hidden');
+      btn.className = 'w-9 h-9 rounded-full flex items-center justify-center hover:bg-surface-container text-on-surface-variant transition-colors';
+    }
+  }
+
+  // Bật / tắt Modal chung
+  function toggleModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal.classList.contains('hidden')) {
+      modal.classList.remove('hidden');
+    } else {
+      modal.classList.add('hidden');
+    }
+  }
+
+  // Trích dẫn tin nhắn (Quote)
+  function quoteMessage(text, author) {
+    const quoteBox = document.getElementById('composer-quote-box');
+    const quoteText = document.getElementById('quote-text');
+    const quoteAuthor = document.getElementById('quote-author');
+    
+    quoteAuthor.innerText = 'Đang trả lời ' + author;
+    quoteText.innerText = text;
+    quoteBox.classList.remove('hidden');
+    quoteBox.classList.add('flex');
+    
+    document.getElementById('message-textarea').focus();
+  }
+
+  function cancelQuote() {
+    const quoteBox = document.getElementById('composer-quote-box');
+    quoteBox.classList.add('hidden');
+    quoteBox.classList.remove('flex');
+  }
+
+  // Cuộn nhanh xuống đáy
+  function scrollToBottom() {
+    const area = document.getElementById('messages-scroll-area');
+    area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+    document.getElementById('scroll-bottom-badge').classList.add('hidden');
+  }
+
+  // Xử lý gửi tin nhắn mới
+  function handleComposerKey(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function sendMessage() {
+    const textarea = document.getElementById('message-textarea');
+    const text = textarea.value.trim();
+    if (!text) return;
+
+    const scrollArea = document.getElementById('messages-scroll-area');
+    const quoteBox = document.getElementById('composer-quote-box');
+    const isQuoting = !quoteBox.classList.contains('hidden');
+
+    let quoteHtml = '';
+    if (isQuoting) {
+      const qAuthor = document.getElementById('quote-author').innerText;
+      const qText = document.getElementById('quote-text').innerText;
+      quoteHtml = `
+        <div class="bg-black/15 rounded px-2.5 py-1.5 mb-2 border-l-2 border-on-primary/60 text-left">
+          <span class="font-label-sm text-label-sm font-bold text-on-primary/90 block">${qAuthor}</span>
+          <p class="font-body-sm text-body-sm text-on-primary/80 truncate">${qText}</p>
+        </div>
+      `;
+    }
+
+    const now = new Date();
+    const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    const newMsgHtml = `
+      <div class="flex items-end justify-end gap-2 max-w-[78%] self-end group relative animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div class="flex flex-col items-end min-w-0">
+          <div class="bg-primary-container text-on-primary rounded-xl rounded-tr-sm px-3.5 py-2.5 shadow-sm max-w-full">
+            ${quoteHtml}
+            <p class="font-body-md text-body-md leading-relaxed break-words">${escapeHtml(text)}</p>
+            <div class="flex items-center justify-end gap-1 mt-1 text-on-primary/75">
+              <span class="font-label-sm text-label-sm">${timeStr}</span>
+              <span class="material-symbols-outlined text-[15px] text-secondary-fixed">done</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    scrollArea.insertAdjacentHTML('beforeend', newMsgHtml);
+    textarea.value = '';
+    cancelQuote();
+    scrollToBottom();
+  }
+
+  function escapeHtml(string) {
+    return String(string).replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+  }
+
+  // Tắt shelf preview tải lên
+  function dismissUpload() {
+    document.getElementById('upload-preview-shelf').classList.add('hidden');
+  }
+
+  // Duyệt thành viên mới
+  function approveMember(btn) {
+    const parent = btn.closest('.p-2\\.5');
+    parent.innerHTML = '<span class="text-secondary font-label-sm text-label-sm font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">check_circle</span> Đã phê duyệt thành công!</span>';
+    setTimeout(() => parent.remove(), 1800);
+  }
+
+  function rejectMember(btn) {
+    const parent = btn.closest('.p-2\\.5');
+    parent.remove();
+  }
+
+  // Toast Notification Demo
+  function triggerToast() {
+    const toast = document.getElementById('toast-notify');
+    toast.classList.remove('translate-y-[-100px]', 'opacity-0', 'pointer-events-none');
+    toast.classList.add('translate-y-0', 'opacity-100');
+    setTimeout(() => closeToast(), 4000);
+  }
+
+  function closeToast() {
+    const toast = document.getElementById('toast-notify');
+    toast.classList.add('translate-y-[-100px]', 'opacity-0', 'pointer-events-none');
+    toast.classList.remove('translate-y-0', 'opacity-100');
+  }
+
+  // Bật/tắt cảnh báo mất mạng
+  function toggleConnectionAlert() {
+    const banner = document.getElementById('connection-banner');
+    banner.classList.toggle('hidden');
+  }
+
+  // Nút gửi trong modal chuyển tiếp
+  function sendForwardAction(btn) {
+    btn.innerText = 'Đã gửi ✓';
+    btn.className = 'px-3 py-1 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm font-bold';
+    setTimeout(() => {
+      toggleModal('modal-forward');
+      btn.innerText = 'Gửi';
+      btn.className = 'px-3 py-1 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:bg-primary';
+    }, 600);
+  }
+</script></main></div>
+
+
+
+</body></html>

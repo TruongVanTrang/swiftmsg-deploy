@@ -1,0 +1,168 @@
+import mongoose from "mongoose";
+import {
+  User,
+  Friendship,
+  Conversation,
+  ConversationMember as Member,
+  Message,
+} from "../../models.js";
+import { fail } from "../auth/validation.js";
+
+export function normalizeSearch(value) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim();
+}
+export function conversationFilters(query) {
+  const folder = query.folder ?? "all",
+    unread = query.unreadOnly ?? "false",
+    q = query.q ?? "";
+  if (!["all", "main", "strangers"].includes(folder))
+    fail(422, "Mục hội thoại không hợp lệ");
+  if (!["true", "false"].includes(unread))
+    fail(422, "Bộ lọc chưa đọc không hợp lệ");
+  if (typeof q !== "string" || q.length > 100)
+    fail(422, "Từ khóa tìm kiếm tối đa 100 ký tự");
+  return { folder, unreadOnly: unread === "true", q: normalizeSearch(q) };
+}
+export async function conversationList(
+  userId,
+  { folder = "all", unreadOnly = false, q = "", conversationId } = {},
+) {
+  const own = await Member.find({
+    userId,
+    status: "active",
+    ...(conversationId ? { conversationId } : {}),
+  }).lean();
+  if (!own.length) return [];
+  const ids = own.map((m) => m.conversationId),
+    ownById = new Map(own.map((m) => [String(m.conversationId), m]));
+  const [conversations, members, friendships, unread] = await Promise.all([
+    Conversation.find({ _id: { $in: ids } })
+      .populate(
+        "lastMessageId",
+        "content type senderId seq recalledAt createdAt",
+      )
+      .lean(),
+    Member.find({ conversationId: { $in: ids }, status: "active" })
+      .populate("userId", "displayName avatarKey")
+      .lean(),
+    Friendship.find({
+      status: "accepted",
+      $or: [{ userLowId: userId }, { userHighId: userId }],
+    })
+      .select("userLowId userHighId")
+      .lean(),
+    Message.aggregate([
+      {
+        $match: {
+          senderId: { $ne: new mongoose.Types.ObjectId(userId) },
+          $or: own.map((m) => ({
+            conversationId: m.conversationId,
+            seq: { $gt: m.lastReadSeq },
+          })),
+        },
+      },
+      { $group: { _id: "$conversationId", count: { $sum: 1 } } },
+    ]),
+  ]);
+  const friends = new Set(
+    friendships.map((f) =>
+      String(f.userLowId) === String(userId)
+        ? String(f.userHighId)
+        : String(f.userLowId),
+    ),
+  );
+  const membersById = new Map();
+  for (const m of members) {
+    const id = String(m.conversationId);
+    if (!membersById.has(id)) membersById.set(id, []);
+    membersById.get(id).push(m);
+  }
+  const unreadById = new Map(unread.map((row) => [String(row._id), row.count]));
+  return conversations
+    .map((c) => {
+      const list = membersById.get(String(c._id)) || [];
+      const other = list.find(
+        (m) => m.userId && String(m.userId._id) !== String(userId),
+      )?.userId;
+      return {
+        ...c,
+        name:
+          c.type === "direct"
+            ? other?.displayName || "Tài khoản không còn tồn tại"
+            : c.name,
+        members: list,
+        otherUser: other || null,
+        stranger:
+          c.type === "direct" && (!other || !friends.has(String(other._id))),
+        unreadCount: unreadById.get(String(c._id)) || 0,
+        lastReadSeq: ownById.get(String(c._id)).lastReadSeq,
+      };
+    })
+    .filter(
+      (c) =>
+        (folder === "all" ||
+          (folder === "strangers" ? c.stranger : !c.stranger)) &&
+        (!unreadOnly || c.unreadCount > 0) &&
+        (!q || normalizeSearch(c.name || "").includes(q)),
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.lastMessageAt || b.createdAt) -
+          new Date(a.lastMessageAt || a.createdAt) ||
+        String(b._id).localeCompare(String(a._id)),
+    );
+}
+export async function openDirectConversation(userId, targetId) {
+  if (typeof targetId !== "string" || !mongoose.isObjectIdOrHexString(targetId))
+    fail(422, "Người nhận không hợp lệ", {
+      userId: "ID người nhận không hợp lệ",
+    });
+  targetId = new mongoose.Types.ObjectId(targetId).toHexString();
+  if (String(userId) === targetId)
+    fail(422, "Không thể mở chat riêng với chính mình");
+  const pair = [String(userId), targetId].sort(),
+    directKey = pair.join(":");
+  let result,
+    created = false;
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      created = false;
+      if (!(await User.exists({ _id: targetId }).session(session)))
+        fail(404, "Người nhận không tồn tại");
+      result = await Conversation.findOne({
+        type: "direct",
+        directKey,
+      }).session(session);
+      if (result) return;
+      [result] = await Conversation.create(
+        [{ type: "direct", directKey, createdBy: userId }],
+        { session, ordered: true },
+      );
+      await Member.create(
+        pair.map((id) => ({ conversationId: result._id, userId: id })),
+        { session, ordered: true },
+      );
+      created = true;
+    });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    result = await Conversation.findOne({ type: "direct", directKey });
+    if (!result) throw error;
+    created = false;
+  }
+  const members = await Member.find({
+    conversationId: result._id,
+    status: "active",
+  }).select("userId");
+  if (
+    members.length !== 2 ||
+    !pair.every((id) => members.some((m) => String(m.userId) === id))
+  )
+    fail(409, "Hội thoại cần được khôi phục trước khi mở");
+  return { conversation: result, created };
+}

@@ -1,35 +1,34 @@
-import axios from 'axios';
-
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
-
+import axios from "axios";
 export const api = axios.create({
-  baseURL: API_BASE,
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+  withCredentials: true,
   timeout: 30000,
 });
-
-// Gắn token xác thực nếu có
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  const userId = localStorage.getItem('userId');
-  const username = localStorage.getItem('username');
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  if (userId) {
-    config.headers['x-user-id'] = userId;
-  }
-  if (username) {
-    config.headers['x-username'] = username;
-  }
-  return config;
-});
-
-// Xử lý response thống nhất
+export function setAccessToken(token) {
+  if (token) api.defaults.headers.common.Authorization = `Bearer ${token}`;
+  else delete api.defaults.headers.common.Authorization;
+}
 api.interceptors.response.use(
-  (response) => response.data,
-  (error) => {
-    const message = error.response?.data?.message || error.message || 'Lỗi kết nối máy chủ';
-    return Promise.reject(new Error(message));
-  }
+  (r) => r.data,
+  (e) =>
+    Promise.reject(
+      Object.assign(new Error(e.response?.data?.message || e.message), {
+        fields: e.response?.data?.fields,
+        status: e.response?.status,
+      }),
+    ),
 );
+
+let refreshPromise;
+export function refreshSession() {
+  if (refreshPromise) return refreshPromise;
+  const run = () => api.post("/auth/tokens", {});
+  refreshPromise = (
+    navigator.locks
+      ? navigator.locks.request("chatweb-session-refresh", run)
+      : run()
+  ).finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}

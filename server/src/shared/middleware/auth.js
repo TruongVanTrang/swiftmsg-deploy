@@ -1,36 +1,24 @@
-import { AppError } from '../errors/AppError.js';
-
-/**
- * Middleware xác thực người dùng
- * Hỗ trợ header Authorization hoặc x-user-id để tiện phát triển / test
- */
-export const requireAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const customUserId = req.headers['x-user-id'];
-
-  if (customUserId) {
-    req.user = {
-      _id: customUserId,
-      username: req.headers['x-username'] || `User_${customUserId.slice(-4)}`,
-    };
-    return next();
+import jwt from "jsonwebtoken";
+import { Session } from "../../models.js";
+export async function requireAuth(req, res, next) {
+  try {
+    const token = req.headers.authorization?.replace(/^Bearer /, "");
+    if (!token)
+      return res.status(401).json({ message: "Authentication required" });
+    const payload = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+    const session = await Session.findOne({
+      _id: payload.sid,
+      userId: payload.sub,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+    if (!session) return res.status(401).json({ message: "Session expired" });
+    req.user = { _id: payload.sub };
+    req.sessionId = payload.sid;
+    next();
+  } catch {
+    res.status(401).json({ message: "Invalid access token" });
   }
-
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.split(' ')[1];
-    // Giả lập giải mã token hoặc tích hợp jsonwebtoken
-    req.user = {
-      _id: token.length > 10 ? token.slice(-24) : '65f1a2b3c4d5e6f7a8b9c0d1',
-      username: 'sample_user',
-    };
-    return next();
-  }
-
-  // Chế độ phát triển linh hoạt: cho phép bypass với anonymous user nếu chưa gửi token
-  req.user = {
-    _id: '65f1a2b3c4d5e6f7a8b9c0d1',
-    username: 'demo_user',
-    displayName: 'Demo User',
-  };
-  next();
-};
+}

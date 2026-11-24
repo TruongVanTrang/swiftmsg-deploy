@@ -1,43 +1,30 @@
 # Dependencies
 node_modules/
-.pnp
-.pnp.js
 
 # Environment variables
 .env
 .env.local
-.env.*.local
 *.env
+!.env.example
 
-# Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# Production build outputs
+# Build outputs
 dist/
 dist-ssr/
-build/
 *.local
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+# Database & Uploads
+server/.data/
+server/.data-rs/
+server/.data*/
+server/uploads/
+*.log
 
-# OS metadata
+# Temp / Work / Backups
+docs/_work/
+docs/_backups/
+
+# OS / Editor
 .DS_Store
 Thumbs.db
-
-# Redis dump
-dump.rdb
-
-# Temporary / legacy
-frontend/
+.vscode/
+.idea/
