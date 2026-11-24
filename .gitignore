@@ -18,6 +18,8 @@ server/.data-rs/
 server/.data*/
 server/uploads/
 *.log
+docs/_backups/
+docs/_work/
 
 # Temp / Work / Backups
 docs/_work/
