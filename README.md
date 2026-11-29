@@ -116,3 +116,67 @@ Hợp đồng API (đều cần JWT):
 Giao diện tìm/lọc ngay trên danh sách đã được API kiểm tra quyền; API cũng hỗ trợ cùng bộ lọc cho client khác. `conversation.updated` đồng bộ hội thoại mới; `friendship.updated` chuyển phân loại; `conversation.read` cập nhật số chưa đọc.
 
 Kiểm tra riêng: `npm --prefix server run test:conversations`. Bộ kiểm tra dùng database `chatweb_conversations_test_<timestamp>`, tự dọn sau khi chạy; kiểm tra mở chat đồng thời, quyền truy cập, tìm không dấu, bộ lọc kết hợp, kết bạn chuyển mục và mốc đọc không vượt tin đã tải. `npm test` chạy thêm UC01–UC14 và hồi quy chat/tệp/realtime. Không thêm dữ liệu mẫu vào database sử dụng thật.
+
+
+---
+
+## Cập nhật Slice 1 đến Slice 6 (Nhóm AI, Tìm kiếm tiếng Việt, R2 & Production)
+
+### 1. Tạo nhóm UC20 & Nhóm tích hợp AI (`feat/uc20-group-rules`)
+- Tạo nhóm bắt buộc **tối thiểu 3 thành viên** (người tạo là `owner` + ít nhất 2 bạn bè đã kết bạn).
+- Chọn loại nhóm ngay lúc tạo: **Nhóm thường** (`aiEnabled: false`) hoặc **Nhóm tích hợp AI** (`aiEnabled: true`, lưu `aiEnabledAt`), hiển thị nhãn **AI** trên danh sách hội thoại, header và bảng thông tin nhóm.
+
+### 2. Tìm kiếm tin nhắn tiếng Việt không dấu (`feat/vn-message-search`)
+- `Message` lưu `normalizedContent` (bỏ dấu tiếng Việt, `đ/Đ -> d`, chữ thường), hỗ trợ tìm không dấu (`hop nhom` → `Họp nhóm`), tương thích ngược tin nhắn cũ và loại trừ tin đã thu hồi/ẩn.
+- Giao diện tìm kiếm gồm dialog kết quả có highlight không dấu, thu nhỏ thành thanh tìm kiếm inline trên header (`thứ tự/tổng số`, mũi tên Lên/Xuống nhảy nhanh) và highlight chữ khớp ngay trong khung chat.
+- Thu hồi tin nhắn hỗ trợ 2 chế độ: **Thu hồi ở phía tôi** (`scope: "self"`) và **Thu hồi cho cả hai bên** (`recalled: true`).
+
+### 3. Lưu trữ Cloudflare R2 & fallback Local (`feat/r2-storage`)
+- Tầng [storage.service.js](server/src/infrastructure/storage.service.js) hỗ trợ chuyển đổi linh hoạt qua `STORAGE_DRIVER=local | r2` (S3-compatible API) cho ảnh/tệp, avatar người dùng, avatar nhóm và chuyển tiếp tệp; bổ sung `GET /api/attachments/:id/download-url`.
+- Frontend có thanh tiến trình upload (`onUploadProgress`) và nút **Thử lại** khi tải tệp lỗi.
+
+### 4. Hạ tầng AI Worker & 3 tính năng AI trong nhóm (`feat/ai-worker-infra`, `feat/ai-group-chat`)
+- Redis + BullMQ Worker (`npm run dev:worker`) tự động đọc tệp `.txt`, `.md`, `.csv`, `.json`, `.docx` gửi vào **nhóm AI**, chia đoạn và lưu `document_chunks`. Nhóm thường không kích hoạt đường xử lý AI.
+- Ba endpoint AI (có kiểm tra membership + `aiEnabled`, lưu lịch sử `ai_requests`, hỗ trợ **Gemini API**, **OpenAI/Ollama** hoặc bộ trích xuất nội bộ khi chưa cấu hình API key):
+  - `POST /api/groups/:id/ai/summaries` — Tóm tắt tin chưa đọc theo `lastReadSeq` riêng của người hỏi (hoặc 30 tin gần nhất) kèm `sourceIds`.
+  - `POST /api/groups/:id/ai/decisions/search` — Tìm lại quyết định đã chốt kèm tin nhắn bằng chứng.
+  - `POST /api/groups/:id/ai/documents/ask` — Hỏi đáp từ tài liệu đã chia đoạn kèm trích dẫn tên tệp, trang/đoạn.
+  - `GET /api/groups/:id/ai/documents` & `POST /api/groups/:id/ai/documents/:fileId/reindex` — Theo dõi trạng thái và chạy chia đoạn tự động lại.
+
+### 5. Khởi chạy Development đầy đủ (3 terminal)
+```bash
+# 1. Khởi động MongoDB Replica Set (27018) + Redis (6379)
+docker compose up -d
+npm run db:init
+
+# 2. Chạy song song ở 3 terminal
+npm run dev:server   # Backend API + Socket.IO (cổng 5000)
+npm run dev:worker   # BullMQ AI Worker
+npm run dev:client   # Frontend Vite (cổng 5173)
+```
+
+### 6. Triển khai Production Full-Stack bằng Docker Compose
+Đảm bảo đã cấu hình [server/.env](server/.env) (tối thiểu `JWT_SECRET`, tùy chọn `SMTP_*`, `GOOGLE_CLIENT_ID`, `STORAGE_DRIVER=r2`, `GEMINI_API_KEY`):
+```bash
+docker compose -f compose.prod.yaml up -d --build
+```
+- Ứng dụng chạy qua Nginx reverse proxy tại `http://localhost:8080` (đổi cổng bằng `WEB_PORT=80`).
+- Khi chạy sau HTTPS domain thật, truyền thêm `APP_NODE_ENV=production CLIENT_ORIGIN=https://your-domain.com`.
+
+### 7. Bộ kiểm thử tự động (8 suites)
+Chạy toàn bộ bằng `npm test`:
+1. `test/auth-friends.mjs` — UC01–UC14 (OTP, JWT/refresh, Google OAuth, hồ sơ, kết bạn).
+2. `test/conversations.mjs` — UC15–UC19 (chat 1-1, Người lạ, tìm kiếm không dấu, lọc chưa đọc, mốc đọc).
+3. `test/groups-uc20.mjs` — UC20 (tối thiểu 3 thành viên, bạn bè ban đầu, nhóm thường/AI).
+4. `test/messages-search.mjs` — Tìm kiếm tin nhắn tiếng Việt không dấu & tên tệp UTF-8.
+5. `test/storage-r2.mjs` — Driver Cloudflare R2 (`PutObject`, `GetObject`, `CopyObject`, `403`, `410`).
+6. `test/ai-worker-infra.mjs` — Cô lập nhóm thường, hàng đợi BullMQ, chia đoạn tài liệu, thu hồi xóa chunk.
+7. `test/ai-group-features.mjs` — Tóm tắt tin chưa đọc, tìm quyết định, hỏi đáp tài liệu RAG & cô lập chéo nhóm.
+8. `test/integration.mjs` — Hồi quy full luồng chat, thu hồi 2 chế độ, tệp, ghim, nhóm và Socket.IO.
+
+### 8. Kịch bản Demo đề xuất
+1. **A** đăng ký bằng email OTP (hoặc Google), tìm **B** bằng số điện thoại và gửi tin nhắn khi chưa kết bạn → **B** thấy hội thoại trong mục **Người lạ**, trả lời vẫn giữ ở **Người lạ**.
+2. **A** gửi lời mời kết bạn → **B** thấy chấm đỏ thông báo ở thanh bên trái → chấp nhận → hội thoại tự chuyển sang **Chat chính** ở cả hai bên.
+3. **A** tạo **Nhóm tích hợp AI** với **B** và **C** (tối thiểu 3 người) → gửi tài liệu `.docx` / `.txt` và trao đổi các tin chốt phương án.
+4. **C** mở **Trợ lý AI nhóm** (`Sparkles`) → kiểm tra tab **Tài liệu** đã chia đoạn → chạy **Tóm tắt tin chưa đọc**, **Tìm quyết định**, **Hỏi tài liệu** → bấm vào các chip **Nguồn tham chiếu** để nhảy thẳng đến tin nhắn / tài liệu gốc.
+5. Thử **Tìm kiếm tin nhắn tiếng Việt không dấu** (thanh thu nhỏ trên header + highlight chữ vàng) và **Thu hồi tin nhắn** (ở phía tôi / cho cả hai bên).
