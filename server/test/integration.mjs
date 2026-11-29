@@ -160,6 +160,33 @@ try {
     (await request("GET", "/conversations", null, a.accessToken))[0].stranger,
     false,
   );
+  const selfRecallMsg = await request(
+    "POST",
+    `/conversations/${chat._id}/messages`,
+    { content: "Chỉ ẩn phía tôi", clientMessageId: "self-recall-1" },
+    a.accessToken,
+    201,
+  );
+  await request(
+    "PATCH",
+    `/messages/${selfRecallMsg._id}`,
+    { scope: "self" },
+    a.accessToken,
+  );
+  const aMessagesAfterSelf = await request(
+    "GET",
+    `/conversations/${chat._id}/messages`,
+    null,
+    a.accessToken,
+  );
+  assert.ok(!aMessagesAfterSelf.some((m) => m._id === selfRecallMsg._id));
+  const bMessagesAfterSelf = await request(
+    "GET",
+    `/conversations/${chat._id}/messages`,
+    null,
+    b.accessToken,
+  );
+  assert.ok(bMessagesAfterSelf.some((m) => m._id === selfRecallMsg._id));
   await request(
     "PATCH",
     `/messages/${message._id}`,

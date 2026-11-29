@@ -4,5 +4,13 @@ services:
     command: [mongod, --replSet, rs0, --bind_ip_all, --port, "27018"]
     ports: ["127.0.0.1:27018:27018"]
     volumes: [mongodb_data:/data/db]
+
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis_data:/data]
+
 volumes:
   mongodb_data:
+  redis_data:

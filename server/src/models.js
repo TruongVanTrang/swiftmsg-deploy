@@ -10,6 +10,8 @@ export { GroupJoinRequest } from "./features/groups/group-join-request.model.js"
 export { Message } from "./features/messages/message.model.js";
 export { Attachment } from "./features/files/attachment.model.js";
 export { MessagePin } from "./features/messages/message-pin.model.js";
+export { DocumentChunk } from "./features/ai/document-chunk.model.js";
+export { AiRequest } from "./features/ai/ai-request.model.js";
 
 import { User } from "./features/users/user.model.js";
 import { Session } from "./features/auth/session.model.js";
@@ -20,6 +22,8 @@ import { GroupJoinRequest } from "./features/groups/group-join-request.model.js"
 import { Message } from "./features/messages/message.model.js";
 import { Attachment } from "./features/files/attachment.model.js";
 import { MessagePin } from "./features/messages/message-pin.model.js";
+import { DocumentChunk } from "./features/ai/document-chunk.model.js";
+import { AiRequest } from "./features/ai/ai-request.model.js";
 export const models = [
   EmailVerification,
   OAuthIdentity,
@@ -32,4 +36,6 @@ export const models = [
   Message,
   Attachment,
   MessagePin,
+  DocumentChunk,
+  AiRequest,
 ];

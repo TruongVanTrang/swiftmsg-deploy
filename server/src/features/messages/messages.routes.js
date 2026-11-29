@@ -1,14 +1,24 @@
 import { Router } from "express";
 import mongoose from "mongoose";
-import { Conversation, Message, MessagePin, Attachment } from "../../models.js";
+import {
+  Conversation,
+  Message,
+  MessagePin,
+  Attachment,
+  DocumentChunk,
+} from "../../models.js";
 import { fail, same, membership, notify } from "../../shared/chat-access.js";
 import { normalizeVietnamese, escapeRegex } from "../../shared/text.js";
 import { storage } from "../../infrastructure/storage.service.js";
+import { enqueueDocumentIndex } from "../ai/ai.queue.js";
 import { randomUUID } from "node:crypto";
 export const router = Router();
 router.get("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
-  const query = { conversationId: req.params.id };
+  const query = {
+    conversationId: req.params.id,
+    deletedForUserIds: { $ne: req.user._id },
+  };
   if (req.query.around) {
     const seq = Number(req.query.around);
     if (!Number.isFinite(seq)) fail(422, "Invalid cursor");
@@ -24,6 +34,7 @@ router.get("/conversations/:id/messages", async (req, res) => {
     const candidates = await Message.find({
       conversationId: req.params.id,
       recalledAt: null,
+      deletedForUserIds: { $ne: req.user._id },
       $or: [
         { normalizedContent: { $regex: regex } },
         { normalizedContent: { $exists: false } },
@@ -113,6 +124,21 @@ router.patch("/messages/:id", async (req, res) => {
   const m = await Message.findById(req.params.id);
   if (!m) fail(404, "Not found");
   await membership(m.conversationId, req.user._id);
+
+  // Thu hồi / xóa chỉ ở phía người dùng hiện tại
+  if (req.body.scope === "self" || req.body.deleteForMe === true) {
+    if (!same(m.senderId, req.user._id) && req.body.scope === "self") {
+      fail(403, "Access denied");
+    }
+    const updated = await Message.findByIdAndUpdate(
+      m._id,
+      { $addToSet: { deletedForUserIds: req.user._id } },
+      { returnDocument: "after" },
+    );
+    return res.json(updated);
+  }
+
+  // Thu hồi với cả hai bên (chỉ người gửi)
   if (!same(m.senderId, req.user._id) || req.body.recalled !== true)
     fail(403, "Access denied");
   m.content = "";
@@ -120,6 +146,7 @@ router.patch("/messages/:id", async (req, res) => {
   m.recalledAt = new Date();
   await m.save();
   await MessagePin.deleteMany({ messageId: m._id });
+  await DocumentChunk.deleteMany({ messageId: m._id });
   await notify(req, m.conversationId, "message.updated", m);
   res.json(m);
 });
@@ -163,6 +190,7 @@ router.delete("/messages/:id/pin", async (req, res) => {
 router.post("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
   let msg;
+  let shouldIndexFileId = null;
   await mongoose.connection.transaction(async (session) => {
     msg = await Message.findOne({
       conversationId: req.params.id,
@@ -198,6 +226,10 @@ router.post("/conversations/:id/messages", async (req, res) => {
     );
     a.messageId = msg._id;
     a.status = "attached";
+    if (c.type === "group" && c.aiEnabled) {
+      a.aiIndexStatus = "pending";
+      shouldIndexFileId = a._id;
+    }
     await a.save({ session });
     await Conversation.updateOne(
       { _id: c._id },
@@ -205,6 +237,23 @@ router.post("/conversations/:id/messages", async (req, res) => {
       { session },
     );
   });
+  if (shouldIndexFileId) {
+    enqueueDocumentIndex({
+      groupId: req.params.id,
+      fileId: shouldIndexFileId,
+      messageId: msg._id,
+    }).catch(async () => {
+      await Attachment.updateOne(
+        { _id: shouldIndexFileId, aiIndexStatus: "pending" },
+        {
+          $set: {
+            aiIndexStatus: "failed",
+            aiIndexError: "Hàng đợi AI (Redis) chưa sẵn sàng",
+          },
+        },
+      );
+    });
+  }
   await notify(req, req.params.id, "message.created", msg);
   res.status(201).json(msg);
 });

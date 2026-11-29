@@ -7,14 +7,17 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
+    "worker": "nodemon src/worker.js",
+    "worker:start": "node src/worker.js",
     "db:init": "node scripts/init-db.mjs",
     "db:start": "powershell -NoProfile -File scripts/start-mongodb.ps1",
-    "test": "node test/auth-friends.mjs && node test/conversations.mjs && node test/groups-uc20.mjs && node test/messages-search.mjs && node test/storage-r2.mjs && node test/integration.mjs",
+    "test": "node test/auth-friends.mjs && node test/conversations.mjs && node test/groups-uc20.mjs && node test/messages-search.mjs && node test/storage-r2.mjs && node test/ai-worker-infra.mjs && node test/integration.mjs",
     "test:auth": "node test/auth-friends.mjs",
     "test:conversations": "node test/conversations.mjs",
     "test:groups": "node test/groups-uc20.mjs",
     "test:search": "node test/messages-search.mjs",
-    "test:storage": "node test/storage-r2.mjs"
+    "test:storage": "node test/storage-r2.mjs",
+    "test:ai-infra": "node test/ai-worker-infra.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1170.0",
