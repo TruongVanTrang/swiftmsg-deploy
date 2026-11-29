@@ -7,6 +7,8 @@ export const Conversation = make(
     directKey: String,
     name: { type: String, maxlength: 100, trim: true },
     avatarKey: String,
+    aiEnabled: { type: Boolean, default: false },
+    aiEnabledAt: Date,
     createdBy: ref("User"),
     nextSeq: { type: Number, default: 0 },
     lastMessageId: ref("Message", false),

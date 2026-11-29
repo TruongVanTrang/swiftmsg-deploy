@@ -7,6 +7,7 @@ import {
   RefreshCw,
   X,
   LoaderCircle,
+  Sparkles,
 } from "lucide-react";
 const normalize = (value) =>
   value
@@ -168,7 +169,15 @@ export default function ConversationList({
               </span>
               <span className="conversation-copy">
                 <span className="conversation-row-heading">
-                  <b>{c.name}</b>
+                  <span className="conversation-title-wrap">
+                    <b>{c.name}</b>
+                    {c.type === "group" && c.aiEnabled && (
+                      <span className="ai-badge" title="Nhóm tích hợp AI">
+                        <Sparkles size={11} />
+                        AI
+                      </span>
+                    )}
+                  </span>
                   <time
                     dateTime={c.lastMessageAt || c.createdAt}
                     title={new Date(

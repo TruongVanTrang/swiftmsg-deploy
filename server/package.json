@@ -9,9 +9,10 @@
     "dev": "nodemon src/index.js",
     "db:init": "node scripts/init-db.mjs",
     "db:start": "powershell -NoProfile -File scripts/start-mongodb.ps1",
-    "test": "node test/auth-friends.mjs && node test/conversations.mjs && node test/integration.mjs",
+    "test": "node test/auth-friends.mjs && node test/conversations.mjs && node test/groups-uc20.mjs && node test/integration.mjs",
     "test:auth": "node test/auth-friends.mjs",
-    "test:conversations": "node test/conversations.mjs"
+    "test:conversations": "node test/conversations.mjs",
+    "test:groups": "node test/groups-uc20.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1170.0",
