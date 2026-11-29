@@ -428,29 +428,36 @@ try {
     email_verified: true,
     nonce: cfg2.nonce,
   };
-  await request(
+  const { data: autoLinked } = await request(
     "POST",
     "/auth/google-sessions",
     { credential: "valid-test-credential" },
-    409,
+    201,
     undefined,
     nonce2,
   );
-  assert.equal(await OAuthIdentity.countDocuments(), 1);
+  assert.equal(autoLinked.user.email, body.email);
+  assert.ok(autoLinked.accessToken);
+  assert.equal(await OAuthIdentity.countDocuments(), 2);
   const { data: cfg3, cookie: nonce3 } = await request(
     "GET",
     "/auth/google-configuration",
   );
-  googlePayload.nonce = cfg3.nonce;
+  googlePayload = {
+    sub: "manual-link-google-b",
+    email: b.user.email,
+    email_verified: true,
+    nonce: cfg3.nonce,
+  };
   await request(
     "POST",
     "/auth/google-identities",
     { credential: "valid-test-credential" },
     201,
-    aToken,
+    b.accessToken,
     nonce3,
   );
-  assert.equal(await OAuthIdentity.countDocuments(), 2);
+  assert.equal(await OAuthIdentity.countDocuments(), 3);
   await request("DELETE", "/auth/sessions/current", undefined, 204, aToken);
   await request("GET", "/users/me", undefined, 401, aToken);
   console.log(

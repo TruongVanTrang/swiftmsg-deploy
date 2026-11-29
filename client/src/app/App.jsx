@@ -2,6 +2,7 @@ import ConversationList from "../features/conversations/ConversationList";
 import AuthPage from "../features/auth/AuthPage";
 import FriendsDialog from "../features/friends/FriendsDialog";
 import CreateGroupDialog from "../features/groups/CreateGroupDialog";
+import MessageSearchDialog from "../features/messages/MessageSearchDialog";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { api, setAccessToken, refreshSession } from "../shared/api";
 import ProfilePage from "../features/users/ProfilePage";
@@ -91,6 +92,8 @@ export default function App() {
   const currentUserId = useRef(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [highlightedId, setHighlightedId] = useState(null);
   const imageInputRef = useRef(null);
   const [infoOpen, setInfoOpen] = useState(true);
   const [textDialog, setTextDialog] = useState(null);
@@ -303,11 +306,15 @@ export default function App() {
         params: { around: message.seq },
       }),
     );
+    setHighlightedId(id);
     requestAnimationFrame(() =>
       document
         .getElementById("message-" + id)
         ?.scrollIntoView({ block: "center", behavior: "smooth" }),
     );
+    setTimeout(() => {
+      setHighlightedId((current) => (current === id ? null : current));
+    }, 2400);
   };
   const select = async (c) => {
     selectedConversation.current = c._id;
@@ -459,6 +466,13 @@ export default function App() {
               />
             ) : null
           }
+        />
+      )}
+      {searchOpen && active && (
+        <MessageSearchDialog
+          conversation={active}
+          onClose={() => setSearchOpen(false)}
+          onSelectMessage={(id) => attempt(() => goToMessage(id))}
         />
       )}
       {textDialog && (
@@ -732,30 +746,7 @@ export default function App() {
                       className="icon-button"
                       title="Tìm trong hội thoại"
                       aria-label="Tìm trong hội thoại"
-                      onClick={() =>
-                        attempt(async () => {
-                          askText(
-                            "Tìm kiếm trong cuộc trò chuyện",
-                            "",
-                            async (q) => {
-                              if (q !== null) {
-                                const results = await api.get(
-                                  `/conversations/${active._id}/messages`,
-                                  { params: { q } },
-                                );
-                                choose(
-                                  "Kết quả tìm kiếm",
-                                  results.map((m) => ({
-                                    ...m,
-                                    name: m.content,
-                                  })),
-                                  (m) => goToMessage(m._id),
-                                );
-                              }
-                            },
-                          );
-                        })
-                      }
+                      onClick={() => setSearchOpen(true)}
                     >
                       <Search size={21} />
                     </button>
@@ -830,7 +821,7 @@ export default function App() {
                     <div
                       key={m._id}
                       id={"message-" + m._id}
-                      className={`message ${String(m.senderId?._id || m.senderId) === user._id ? "mine" : ""}`}
+                      className={`message ${String(m.senderId?._id || m.senderId) === user._id ? "mine" : ""} ${highlightedId === m._id ? "highlighted" : ""}`}
                     >
                       <small>
                         {m.senderId?.displayName || user.displayName}

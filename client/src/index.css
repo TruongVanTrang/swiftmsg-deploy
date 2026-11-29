@@ -1905,3 +1905,99 @@ small,
   gap: 10px;
   flex-shrink: 0;
 }
+
+
+/* Slice 2: Vietnamese Message Search Dialog & Highlight */
+.message-search-dialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+.message-search-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.message-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.message-search-bar > button {
+  padding: 9px 16px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+.message-search-count {
+  font-size: 13px;
+  color: #475569;
+}
+.message-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.message-search-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.message-search-item:hover {
+  border-color: #0866d9;
+  background: rgba(8, 102, 217, 0.04);
+}
+.message-search-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.message-search-item-head b {
+  color: #111827;
+}
+.message-search-item-head time {
+  color: #64748b;
+}
+.message-search-item-body {
+  margin: 0;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.message-search-item-body .inline-icon {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.search-mark {
+  background: #fef08a;
+  color: #111827;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.message.highlighted {
+  animation: messagePulse 2.4s ease-out;
+}
+@keyframes messagePulse {
+  0% {
+    background: rgba(250, 204, 21, 0.35);
+    border-radius: 12px;
+  }
+  100% {
+    background: transparent;
+  }
+}

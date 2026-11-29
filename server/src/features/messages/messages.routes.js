@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { Conversation, Message, MessagePin, Attachment } from "../../models.js";
 import { fail, same, membership, notify } from "../../shared/chat-access.js";
+import { normalizeVietnamese, escapeRegex } from "../../shared/text.js";
 import { uploads } from "../../shared/uploads.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -16,7 +17,33 @@ router.get("/conversations/:id/messages", async (req, res) => {
     query.seq = { $gte: Math.max(1, seq - 24), $lte: seq + 25 };
   }
   if (req.query.before) query.seq = { $lt: Number(req.query.before) };
-  if (req.query.q) query.$text = { $search: String(req.query.q) };
+  if (req.query.q !== undefined) {
+    const raw = String(req.query.q);
+    if (raw.length > 100) fail(422, "Từ khóa tìm kiếm tối đa 100 ký tự");
+    const term = normalizeVietnamese(raw);
+    if (!term) return res.json([]);
+    const regex = new RegExp(escapeRegex(term));
+    const candidates = await Message.find({
+      conversationId: req.params.id,
+      recalledAt: null,
+      $or: [
+        { normalizedContent: { $regex: regex } },
+        { normalizedContent: { $exists: false } },
+      ],
+    })
+      .sort({ seq: -1 })
+      .limit(100)
+      .populate("senderId", "displayName")
+      .populate("replyToId", "content recalledAt");
+    const matched = candidates
+      .filter((m) => {
+        const norm = m.normalizedContent || normalizeVietnamese(m.content);
+        return norm.includes(term);
+      })
+      .slice(0, 50)
+      .reverse();
+    return res.json(matched);
+  }
   res.json(
     (
       await Message.find(query)
@@ -59,13 +86,15 @@ router.post("/conversations/:id/messages", async (req, res, next) => {
       }).session(session))
     )
       fail(422, "Invalid reply");
+    const content = req.body.content.trim();
     [msg] = await Message.create(
       [
         {
           conversationId: c._id,
           senderId: req.user._id,
           seq: c.nextSeq,
-          content: req.body.content.trim(),
+          content,
+          normalizedContent: normalizeVietnamese(content),
           clientMessageId: req.body.clientMessageId,
           replyToId: req.body.replyToId,
         },
@@ -89,6 +118,7 @@ router.patch("/messages/:id", async (req, res) => {
   if (!same(m.senderId, req.user._id) || req.body.recalled !== true)
     fail(403, "Access denied");
   m.content = "";
+  m.normalizedContent = "";
   m.recalledAt = new Date();
   await m.save();
   await MessagePin.deleteMany({ messageId: m._id });
@@ -162,6 +192,7 @@ router.post("/conversations/:id/messages", async (req, res) => {
           seq: c.nextSeq,
           type: "attachment",
           content: a.originalName,
+          normalizedContent: normalizeVietnamese(a.originalName),
           clientMessageId: req.body.clientMessageId,
         },
       ],
@@ -214,6 +245,7 @@ router.post("/messages/:id/forwards", async (req, res) => {
           seq: c.nextSeq,
           type: source.type,
           content: source.content,
+          normalizedContent: normalizeVietnamese(source.content),
           forwardedFromId: source._id,
           clientMessageId: req.body.clientMessageId,
         },

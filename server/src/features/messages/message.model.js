@@ -13,6 +13,7 @@ export const Message = make(
       default: "text",
     },
     content: { type: String, maxlength: 10000, default: "" },
+    normalizedContent: { type: String, maxlength: 10000, default: "" },
     replyToId: ref("Message", false),
     forwardedFromId: ref("Message", false),
     recalledAt: Date,
@@ -20,6 +21,7 @@ export const Message = make(
   [
     [{ conversationId: 1, seq: 1 }, { unique: true }],
     [{ conversationId: 1, senderId: 1, clientMessageId: 1 }, { unique: true }],
+    [{ conversationId: 1, recalledAt: 1, seq: -1 }, {}],
     [{ content: "text" }, {}],
   ],
 );
