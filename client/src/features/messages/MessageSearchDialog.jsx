@@ -1,65 +1,20 @@
 import { useEffect, useState } from "react";
 import { Search, X, LoaderCircle, Paperclip, MessageSquare } from "lucide-react";
 import { api } from "../../shared/api";
-
-function normalizeVietnamese(value) {
-  return (value || "")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase();
-}
-
-function highlightVietnamese(text, rawQuery) {
-  const query = normalizeVietnamese(rawQuery).trim();
-  if (!text || !query) return text;
-
-  // Map từng ký tự đã chuẩn hóa về chỉ số ký tự gốc trong text
-  let norm = "";
-  const indexMap = [];
-  for (let i = 0; i < text.length; i++) {
-    const piece = normalizeVietnamese(text[i]);
-    for (let j = 0; j < piece.length; j++) {
-      norm += piece[j];
-      indexMap.push(i);
-    }
-  }
-
-  const parts = [];
-  let cursor = 0;
-  let searchFrom = 0;
-  let matchIndex = norm.indexOf(query, searchFrom);
-
-  while (matchIndex !== -1) {
-    const startOrig = indexMap[matchIndex];
-    const endOrig = indexMap[matchIndex + query.length - 1] + 1;
-    if (startOrig > cursor) {
-      parts.push(text.slice(cursor, startOrig));
-    }
-    parts.push(
-      <mark key={`${startOrig}-${endOrig}`} className="search-mark">
-        {text.slice(startOrig, endOrig)}
-      </mark>,
-    );
-    cursor = endOrig;
-    searchFrom = matchIndex + query.length;
-    matchIndex = norm.indexOf(query, searchFrom);
-  }
-
-  if (cursor < text.length) {
-    parts.push(text.slice(cursor));
-  }
-  return parts.length ? parts : text;
-}
+import { highlightVietnamese } from "./highlightVietnamese";
 
 export default function MessageSearchDialog({
   conversation,
+  initialQuery = "",
+  initialResults = null,
   onClose,
   onSelectMessage,
 }) {
-  const [query, setQuery] = useState("");
-  const [submittedQuery, setSubmittedQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [query, setQuery] = useState(initialQuery);
+  const [submittedQuery, setSubmittedQuery] = useState(
+    initialResults ? initialQuery : "",
+  );
+  const [results, setResults] = useState(initialResults || []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -126,7 +81,7 @@ export default function MessageSearchDialog({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nhập từ khóa (hỗ trợ tiếng Việt không dấu)…"
+                placeholder="Nhập từ khóa…"
                 maxLength={100}
                 autoFocus
               />
@@ -173,7 +128,7 @@ export default function MessageSearchDialog({
               <div className="create-group-empty">
                 <MessageSquare size={22} />
                 <span>
-                  Nhập từ khóa có dấu hoặc không dấu (ví dụ: <code>hop nhom</code>) rồi nhấn Enter.
+                  Nhập từ khóa có dấu hoặc không dấu rồi nhấn Enter.
                 </span>
               </div>
             ) : results.length === 0 ? (
@@ -181,14 +136,19 @@ export default function MessageSearchDialog({
                 Không tìm thấy tin nhắn nào phù hợp trong hội thoại này.
               </div>
             ) : (
-              results.map((m) => (
+              results.map((m, idx) => (
                 <button
                   type="button"
                   key={m._id}
                   className="message-search-item"
                   onClick={async () => {
                     onClose();
-                    await onSelectMessage(m._id);
+                    await onSelectMessage({
+                      message: m,
+                      query: submittedQuery,
+                      results,
+                      index: idx,
+                    });
                   }}
                 >
                   <div className="message-search-item-head">

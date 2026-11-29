@@ -3,6 +3,7 @@ import AuthPage from "../features/auth/AuthPage";
 import FriendsDialog from "../features/friends/FriendsDialog";
 import CreateGroupDialog from "../features/groups/CreateGroupDialog";
 import MessageSearchDialog from "../features/messages/MessageSearchDialog";
+import { highlightVietnamese } from "../features/messages/highlightVietnamese";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { api, setAccessToken, refreshSession } from "../shared/api";
 import ProfilePage from "../features/users/ProfilePage";
@@ -20,6 +21,8 @@ import {
   PanelRightOpen,
   Pin,
   Sparkles,
+  ChevronUp,
+  ChevronDown,
   X as CloseIcon,
 } from "lucide-react";
 import { socket } from "../shared/socket";
@@ -93,7 +96,9 @@ export default function App() {
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [chatSearch, setChatSearch] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
+  const highlightTimerRef = useRef(null);
   const imageInputRef = useRef(null);
   const [infoOpen, setInfoOpen] = useState(true);
   const [textDialog, setTextDialog] = useState(null);
@@ -306,19 +311,53 @@ export default function App() {
         params: { around: message.seq },
       }),
     );
-    setHighlightedId(id);
-    requestAnimationFrame(() =>
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    setHighlightedId(null);
+    requestAnimationFrame(() => {
+      setHighlightedId(id);
       document
         .getElementById("message-" + id)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" }),
-    );
-    setTimeout(() => {
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+    highlightTimerRef.current = setTimeout(() => {
       setHighlightedId((current) => (current === id ? null : current));
     }, 2400);
+  };
+  const stepChatSearch = async (delta) => {
+    if (!chatSearch?.results?.length) return;
+    const total = chatSearch.results.length;
+    const nextIndex = (chatSearch.index + delta + total) % total;
+    const target = chatSearch.results[nextIndex];
+    setChatSearch((prev) => (prev ? { ...prev, index: nextIndex } : prev));
+    await goToMessage(target._id);
+  };
+  const submitHeaderSearch = async (e) => {
+    e.preventDefault();
+    if (!active || !chatSearch) return;
+    const trimmed = chatSearch.input.trim();
+    if (!trimmed) {
+      setChatSearch(null);
+      return;
+    }
+    const rows = await api.get(`/conversations/${active._id}/messages`, {
+      params: { q: trimmed },
+    });
+    const nextIndex = rows.length ? rows.length - 1 : -1;
+    setChatSearch({
+      query: trimmed,
+      input: trimmed,
+      results: rows,
+      index: nextIndex,
+    });
+    if (rows.length) {
+      await goToMessage(rows[nextIndex]._id);
+    }
   };
   const select = async (c) => {
     selectedConversation.current = c._id;
     activeSnapshot.current = c;
+    setChatSearch(null);
+    setSearchOpen(false);
     A(c);
     Y(null);
     M([]);
@@ -471,8 +510,15 @@ export default function App() {
       {searchOpen && active && (
         <MessageSearchDialog
           conversation={active}
+          initialQuery={chatSearch?.query || ""}
+          initialResults={chatSearch?.results || null}
           onClose={() => setSearchOpen(false)}
-          onSelectMessage={(id) => attempt(() => goToMessage(id))}
+          onSelectMessage={({ message, query: q, results, index }) =>
+            attempt(async () => {
+              setChatSearch({ query: q, input: q, results, index });
+              await goToMessage(message._id);
+            })
+          }
         />
       )}
       {textDialog && (
@@ -742,14 +788,76 @@ export default function App() {
                     </div>
                   </div>
                   <div className="header-actions">
-                    <button
-                      className="icon-button"
-                      title="Tìm trong hội thoại"
-                      aria-label="Tìm trong hội thoại"
-                      onClick={() => setSearchOpen(true)}
-                    >
-                      <Search size={21} />
-                    </button>
+                    {chatSearch ? (
+                      <form
+                        className="header-search-bar"
+                        onSubmit={(e) => attempt(() => submitHeaderSearch(e))}
+                      >
+                        <input
+                          value={chatSearch.input}
+                          onChange={(e) =>
+                            setChatSearch((prev) =>
+                              prev ? { ...prev, input: e.target.value } : prev,
+                            )
+                          }
+                          placeholder="Tìm tin nhắn…"
+                          aria-label="Nội dung tìm kiếm"
+                          maxLength={100}
+                        />
+                        <span className="header-search-counter">
+                          {chatSearch.results.length
+                            ? `${chatSearch.index + 1}/${chatSearch.results.length}`
+                            : "0/0"}
+                        </span>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Kết quả trước (cũ hơn)"
+                          aria-label="Kết quả trước"
+                          disabled={chatSearch.results.length <= 1}
+                          onClick={() => attempt(() => stepChatSearch(-1))}
+                        >
+                          <ChevronUp size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Kết quả tiếp theo (mới hơn)"
+                          aria-label="Kết quả tiếp theo"
+                          disabled={chatSearch.results.length <= 1}
+                          onClick={() => attempt(() => stepChatSearch(1))}
+                        >
+                          <ChevronDown size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Mở danh sách kết quả tìm kiếm"
+                          aria-label="Mở danh sách kết quả tìm kiếm"
+                          onClick={() => setSearchOpen(true)}
+                        >
+                          <Search size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Đóng tìm kiếm"
+                          aria-label="Đóng tìm kiếm"
+                          onClick={() => setChatSearch(null)}
+                        >
+                          <CloseIcon size={16} />
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        className="icon-button"
+                        title="Tìm trong hội thoại"
+                        aria-label="Tìm trong hội thoại"
+                        onClick={() => setSearchOpen(true)}
+                      >
+                        <Search size={21} />
+                      </button>
+                    )}
                     <button
                       className="icon-button"
                       title="Thông tin hội thoại"
@@ -835,7 +943,11 @@ export default function App() {
                         </blockquote>
                       )}
                       <p>
-                        {m.recalledAt ? "Tin nhắn đã được thu hồi" : m.content}
+                        {m.recalledAt
+                          ? "Tin nhắn đã được thu hồi"
+                          : chatSearch?.query
+                            ? highlightVietnamese(m.content, chatSearch.query)
+                            : m.content}
                       </p>
                       {!m.recalledAt && m.type === "attachment" && (
                         <MessageImages

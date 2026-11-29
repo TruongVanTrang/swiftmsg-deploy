@@ -1925,6 +1925,7 @@ small,
 }
 .message-search-bar {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
 }
@@ -1983,21 +1984,91 @@ small,
   vertical-align: -2px;
   margin-right: 4px;
 }
-.search-mark {
-  background: #fef08a;
+.header-search-bar {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 2px 6px 2px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+.header-search-bar:focus-within {
+  border-color: #0866d9;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(8, 102, 217, 0.12);
+}
+.header-search-bar input {
+  width: 200px;
+  min-width: 140px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
   color: #111827;
-  padding: 0 2px;
-  border-radius: 3px;
+  outline: none;
+  padding: 4px 2px;
+}
+.header-search-counter {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  padding: 0 6px;
+  white-space: nowrap;
+  user-select: none;
+}
+.header-search-bar .icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+.search-mark {
+  background: #fde047;
+  color: #111827;
+  font-weight: 600;
+  padding: 0 3px;
+  border-radius: 4px;
 }
 .message.highlighted {
-  animation: messagePulse 2.4s ease-out;
+  animation: messagePulseOther 2.4s ease-out;
 }
-@keyframes messagePulse {
+.message.mine.highlighted {
+  animation: messagePulseMine 2.4s ease-out;
+}
+@keyframes messagePulseOther {
   0% {
-    background: rgba(250, 204, 21, 0.35);
-    border-radius: 12px;
+    background: #fef9c3;
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.9);
+  }
+  70% {
+    background: #fef9c3;
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.5);
   }
   100% {
-    background: transparent;
+    background: #ffffff;
+    box-shadow: none;
+  }
+}
+@keyframes messagePulseMine {
+  0% {
+    background: #0047b3;
+    box-shadow:
+      0 0 0 3px #facc15,
+      0 6px 20px rgba(250, 204, 21, 0.45);
+  }
+  70% {
+    background: #0555cc;
+    box-shadow:
+      0 0 0 3px rgba(250, 204, 21, 0.65),
+      0 4px 12px rgba(250, 204, 21, 0.25);
+  }
+  100% {
+    background: var(--primary, #0866d9);
+    box-shadow: none;
   }
 }
