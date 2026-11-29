@@ -2,13 +2,11 @@ import { Router } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
-import { writeFile, unlink } from "node:fs/promises";
-import path from "node:path";
 import mongoose from "mongoose";
 import { rateLimit } from "express-rate-limit";
 import { User, Attachment, OAuthIdentity, Friendship } from "../../models.js";
 import { fail, nameValue, phoneValue } from "../auth/validation.js";
-import { uploads } from "../../shared/uploads.js";
+import { storage } from "../../infrastructure/storage.service.js";
 export const router = Router();
 const avatarUpload = multer({
   storage: multer.memoryStorage(),
@@ -121,7 +119,11 @@ router.post(
       );
     }
     const objectKey = randomUUID() + ".webp";
-    await writeFile(path.join(uploads, objectKey), output);
+    await storage.putObject({
+      key: objectKey,
+      body: output,
+      contentType: "image/webp",
+    });
     let user;
     try {
       await mongoose.connection.transaction(async (session) => {
@@ -146,7 +148,7 @@ router.post(
         if (!user) fail(404, "Tài khoản không tồn tại");
       });
     } catch (e) {
-      await unlink(path.join(uploads, objectKey)).catch(() => {});
+      await storage.deleteObject(objectKey);
       throw e;
     }
     res.status(201).json({...user.toObject(), googleLinked:!!await OAuthIdentity.exists({userId:user._id,provider:'google'})});
@@ -161,9 +163,10 @@ router.get("/users/:id/avatar", async (req, res) => {
     uploadedBy: user._id,
   });
   if (!file) fail(404, "Không tìm thấy ảnh");
-  res
-    .set("Content-Type", file.mimeType)
-    .set("X-Content-Type-Options", "nosniff")
-    .set("Cache-Control", "private, max-age=60");
-  res.sendFile(path.join(uploads, file.objectKey));
+  await storage.streamObjectToResponse({
+    key: file.objectKey,
+    res,
+    contentType: file.mimeType,
+    cacheControl: "private, max-age=60",
+  });
 });

@@ -68,23 +68,27 @@ function MessageImages({ messageId, token, onOpen }) {
       cancelled = true;
     };
   }, [messageId]);
-  return files
-    .filter((f) =>
-      ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
-        f.mimeType,
-      ),
-    )
-    .map((f) => (
+  return files.map((f) =>
+    ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
+      f.mimeType,
+    ) ? (
       <ProtectedImage
         key={f._id}
         path={"/attachments/" + f._id + "/content"}
         token={token}
         onOpen={onOpen}
       />
-    ));
+    ) : (
+      <span key={f._id} className="attachment-chip">
+        <Paperclip size={14} />
+        Tệp đính kèm
+      </span>
+    ),
+  );
 }
 export default function App() {
   const feedRef = useRef(null);
+  const shouldScrollBottomRef = useRef(false);
   const selectedConversation = useRef(null);
   const currentPage = useRef("chat");
   const listRequest = useRef(0);
@@ -97,6 +101,7 @@ export default function App() {
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState(null);
+  const [uploadState, setUploadState] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
   const highlightTimerRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -304,6 +309,18 @@ export default function App() {
       socket.off("connect", connected);
     };
   }, [active, user, page, refresh]);
+  useEffect(() => {
+    if (!shouldScrollBottomRef.current || !messages.length) return;
+    shouldScrollBottomRef.current = false;
+    const scrollToBottom = () => {
+      if (feedRef.current) {
+        feedRef.current.scrollTop = feedRef.current.scrollHeight;
+      }
+    };
+    requestAnimationFrame(scrollToBottom);
+    const timer = setTimeout(scrollToBottom, 180);
+    return () => clearTimeout(timer);
+  }, [messages]);
   const goToMessage = async (id) => {
     const message = await api.get("/messages/" + id);
     M(
@@ -356,8 +373,10 @@ export default function App() {
   const select = async (c) => {
     selectedConversation.current = c._id;
     activeSnapshot.current = c;
+    shouldScrollBottomRef.current = true;
     setChatSearch(null);
     setSearchOpen(false);
+    setUploadState(null);
     A(c);
     Y(null);
     M([]);
@@ -430,29 +449,61 @@ export default function App() {
         S(false);
       }
     });
-  const upload = (e) =>
-    attempt(async () => {
-      const file = e.target.files[0];
-      if (!file) return;
-      S(true);
-      try {
-        const form = new FormData();
-        form.append("file", file);
-        const attachment = await api.post(
-          "/attachments?conversationId=" + active._id,
-          form,
-        );
-        await api.post("/conversations/" + active._id + "/messages", {
-          attachmentId: attachment._id,
-          clientMessageId: crypto.randomUUID(),
-        });
-        await history(active._id);
-        await refresh();
-      } finally {
-        S(false);
-        e.target.value = "";
-      }
+  const uploadAttachment = async (file) => {
+    if (!file || !active) return;
+    const conversationId = active._id;
+    S(true);
+    setUploadState({
+      file,
+      fileName: file.name,
+      percent: 0,
+      status: "uploading",
+      error: "",
     });
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const attachment = await api.post(
+        "/attachments?conversationId=" + conversationId,
+        form,
+        {
+          onUploadProgress: (progressEvent) => {
+            if (!progressEvent.total) return;
+            const percent = Math.min(
+              100,
+              Math.round((progressEvent.loaded * 100) / progressEvent.total),
+            );
+            setUploadState((prev) =>
+              prev && prev.file === file ? { ...prev, percent } : prev,
+            );
+          },
+        },
+      );
+      await api.post("/conversations/" + conversationId + "/messages", {
+        attachmentId: attachment._id,
+        clientMessageId: crypto.randomUUID(),
+      });
+      setUploadState(null);
+      shouldScrollBottomRef.current = true;
+      await history(conversationId);
+      await refresh();
+    } catch (err) {
+      setUploadState({
+        file,
+        fileName: file.name,
+        percent: 0,
+        status: "error",
+        error: err.message || "Tải tệp thất bại",
+      });
+    } finally {
+      S(false);
+    }
+  };
+  const upload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) uploadAttachment(file);
+  };
   const download = (m) =>
     attempt(async () => {
       for (const file of await api.get("/messages/" + m._id + "/attachments")) {
@@ -931,10 +982,7 @@ export default function App() {
                       id={"message-" + m._id}
                       className={`message ${String(m.senderId?._id || m.senderId) === user._id ? "mine" : ""} ${highlightedId === m._id ? "highlighted" : ""}`}
                     >
-                      <small>
-                        {m.senderId?.displayName || user.displayName}
-                        {m.forwardedFromId ? " · Chuyển tiếp" : ""}
-                      </small>
+                      {m.forwardedFromId && <small>Chuyển tiếp</small>}
                       {!m.recalledAt && m.replyToId && (
                         <blockquote>
                           {m.replyToId.recalledAt
@@ -942,13 +990,15 @@ export default function App() {
                             : m.replyToId.content}
                         </blockquote>
                       )}
-                      <p>
-                        {m.recalledAt
-                          ? "Tin nhắn đã được thu hồi"
-                          : chatSearch?.query
-                            ? highlightVietnamese(m.content, chatSearch.query)
-                            : m.content}
-                      </p>
+                      {(m.recalledAt || m.type !== "attachment") && (
+                        <p>
+                          {m.recalledAt
+                            ? "Tin nhắn đã được thu hồi"
+                            : chatSearch?.query
+                              ? highlightVietnamese(m.content, chatSearch.query)
+                              : m.content}
+                        </p>
+                      )}
                       {!m.recalledAt && m.type === "attachment" && (
                         <MessageImages
                           messageId={m._id}
@@ -1016,6 +1066,47 @@ export default function App() {
                   ))}
                 </div>
                 <footer>
+                  {uploadState && (
+                    <div
+                      className={`upload-status-bar ${uploadState.status === "error" ? "is-error" : ""}`}
+                      role="status"
+                    >
+                      <div className="upload-status-meta">
+                        <span className="upload-status-name">
+                          {uploadState.status === "error"
+                            ? `Lỗi tải "${uploadState.fileName}": ${uploadState.error}`
+                            : `Đang tải "${uploadState.fileName}"… ${uploadState.percent}%`}
+                        </span>
+                        <div className="upload-status-actions">
+                          {uploadState.status === "error" && (
+                            <button
+                              type="button"
+                              className="upload-retry-btn"
+                              onClick={() => uploadAttachment(uploadState.file)}
+                            >
+                              Thử lại
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Đóng thông báo tải tệp"
+                            onClick={() => setUploadState(null)}
+                          >
+                            <CloseIcon size={14} />
+                          </button>
+                        </div>
+                      </div>
+                      {uploadState.status === "uploading" && (
+                        <div className="upload-progress-track">
+                          <div
+                            className="upload-progress-fill"
+                            style={{ width: `${uploadState.percent}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {reply && (
                     <div className="pins">
                       Trả lời: {reply.content}
