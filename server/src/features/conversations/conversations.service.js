@@ -166,3 +166,104 @@ export async function openDirectConversation(userId, targetId) {
     fail(409, "Hội thoại cần được khôi phục trước khi mở");
   return { conversation: result, created };
 }
+
+export async function createGroupConversation(
+  creatorId,
+  { name, memberIds, groupType, aiEnabled } = {},
+) {
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 100)
+    fail(422, "Tên nhóm từ 1 đến 100 ký tự", {
+      name: "Nhập tên nhóm hợp lệ",
+    });
+
+  let enableAi = false;
+  if (groupType !== undefined) {
+    if (!["normal", "ai"].includes(groupType))
+      fail(422, "Loại nhóm không hợp lệ", {
+        groupType: "Chọn nhóm thường hoặc nhóm AI",
+      });
+    enableAi = groupType === "ai";
+  } else if (aiEnabled !== undefined) {
+    if (typeof aiEnabled !== "boolean")
+      fail(422, "Giá trị aiEnabled không hợp lệ");
+    enableAi = aiEnabled;
+  }
+
+  if (!Array.isArray(memberIds))
+    fail(422, "Nhóm cần tối thiểu 3 thành viên (gồm bạn và ít nhất 2 bạn bè)", {
+      memberIds: "Chọn ít nhất 2 bạn bè",
+    });
+
+  const creatorHex = new mongoose.Types.ObjectId(creatorId).toHexString();
+  const uniqueIds = [];
+  const seen = new Set([creatorHex]);
+
+  for (const rawId of memberIds) {
+    if (typeof rawId !== "string" || !mongoose.isObjectIdOrHexString(rawId))
+      fail(422, "Danh sách thành viên chứa ID không hợp lệ", {
+        memberIds: "ID thành viên không hợp lệ",
+      });
+    const hex = new mongoose.Types.ObjectId(rawId).toHexString();
+    if (!seen.has(hex)) {
+      seen.add(hex);
+      uniqueIds.push(hex);
+    }
+  }
+
+  if (uniqueIds.length < 2)
+    fail(422, "Nhóm cần tối thiểu 3 thành viên (gồm bạn và ít nhất 2 bạn bè)", {
+      memberIds: "Chọn ít nhất 2 bạn bè khác nhau",
+    });
+
+  let result;
+  const now = new Date();
+  await mongoose.connection.transaction(async (session) => {
+    const existingCount = await User.countDocuments({
+      _id: { $in: uniqueIds },
+    }).session(session);
+    if (existingCount !== uniqueIds.length)
+      fail(404, "Một hoặc nhiều thành viên không tồn tại");
+
+    const pairs = uniqueIds.map((id) => {
+      const [userLowId, userHighId] = [creatorHex, id].sort();
+      return { userLowId, userHighId, status: "accepted" };
+    });
+    const acceptedCount = await Friendship.countDocuments({
+      $or: pairs,
+    }).session(session);
+    if (acceptedCount !== uniqueIds.length)
+      fail(403, "Chỉ có thể thêm bạn bè khi tạo nhóm", {
+        memberIds: "Tất cả thành viên ban đầu phải là bạn bè của bạn",
+      });
+
+    [result] = await Conversation.create(
+      [
+        {
+          type: "group",
+          name: name.trim(),
+          aiEnabled: enableAi,
+          ...(enableAi ? { aiEnabledAt: now } : {}),
+          createdBy: creatorId,
+        },
+      ],
+      { session, ordered: true },
+    );
+
+    await Member.create(
+      [
+        { conversationId: result._id, userId: creatorId, role: "owner" },
+        ...uniqueIds.map((userId) => ({
+          conversationId: result._id,
+          userId,
+          role: "member",
+        })),
+      ],
+      { session, ordered: true },
+    );
+  });
+
+  return {
+    conversation: result,
+    participantIds: [creatorHex, ...uniqueIds],
+  };
+}

@@ -40,7 +40,7 @@ async function request(method, path, body, token, status = 200) {
 }
 try {
   const users = [];
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 4; i++) {
     const email = `integration${i}@example.test`;
     const challenge = await request(
       "POST",
@@ -80,7 +80,7 @@ try {
       ),
     );
   }
-  const [a, b, c] = users;
+  const [a, b, c, d] = users;
   await request("GET", "/conversations", null, null, 401);
   const chat = await request(
     "POST",
@@ -184,17 +184,35 @@ try {
     )[0].content,
     "",
   );
+  const friendD = await request(
+    "POST",
+    "/friendships",
+    { userId: d.user._id },
+    a.accessToken,
+    201,
+  );
+  await request(
+    "PATCH",
+    `/friendships/${friendD._id}`,
+    { status: "accepted" },
+    d.accessToken,
+  );
   const group = await request(
     "POST",
     "/conversations",
-    { type: "group", name: "Integration Group" },
+    {
+      type: "group",
+      name: "Integration Group",
+      groupType: "normal",
+      memberIds: [b.user._id, d.user._id],
+    },
     a.accessToken,
     201,
   );
   const join = await request(
     "POST",
     `/conversations/${group._id}/join-requests`,
-    { candidateId: b.user._id },
+    { candidateId: c.user._id },
     a.accessToken,
     201,
   );
@@ -202,7 +220,7 @@ try {
     "GET",
     `/conversations/${group._id}/messages`,
     null,
-    b.accessToken,
+    c.accessToken,
     403,
   );
   await request(
@@ -215,7 +233,7 @@ try {
     "GET",
     `/conversations/${group._id}/messages`,
     null,
-    b.accessToken,
+    c.accessToken,
   );
 
   const form = new FormData();

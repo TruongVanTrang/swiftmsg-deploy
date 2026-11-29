@@ -1,6 +1,7 @@
 import ConversationList from "../features/conversations/ConversationList";
 import AuthPage from "../features/auth/AuthPage";
 import FriendsDialog from "../features/friends/FriendsDialog";
+import CreateGroupDialog from "../features/groups/CreateGroupDialog";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { api, setAccessToken, refreshSession } from "../shared/api";
 import ProfilePage from "../features/users/ProfilePage";
@@ -17,6 +18,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Pin,
+  Sparkles,
   X as CloseIcon,
 } from "lucide-react";
 import { socket } from "../shared/socket";
@@ -88,6 +90,7 @@ export default function App() {
   const [conversationLoading, setConversationLoading] = useState(false);
   const currentUserId = useRef(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const imageInputRef = useRef(null);
   const [infoOpen, setInfoOpen] = useState(true);
   const [textDialog, setTextDialog] = useState(null);
@@ -439,6 +442,25 @@ export default function App() {
           )}
         />
       )}
+      {createGroupOpen && (
+        <CreateGroupDialog
+          user={user}
+          onClose={() => setCreateGroupOpen(false)}
+          onOpenFriends={() => setFriendsOpen(true)}
+          onCreated={async (created) => {
+            await refresh();
+            await select(await api.get("/conversations/" + created._id));
+          }}
+          renderAvatar={(p) =>
+            p.avatarKey ? (
+              <ProtectedImage
+                path={"/users/" + p._id + "/avatar?v=" + p.avatarKey}
+                token={token}
+              />
+            ) : null
+          }
+        />
+      )}
       {textDialog && (
         <div className="overlay">
           <form
@@ -649,15 +671,7 @@ export default function App() {
             onRetry={() => attempt(refresh)}
             onSelect={(c) => attempt(() => select(c))}
             onFindUser={() => setFriendsOpen(true)}
-            onCreateGroup={() =>
-              askText("Tạo nhóm trò chuyện mới", "", async (name) => {
-                const c = await api.post("/conversations", {
-                  type: "group",
-                  name,
-                });
-                await select(await api.get("/conversations/" + c._id));
-              })
-            }
+            onCreateGroup={() => setCreateGroupOpen(true)}
             renderAvatar={(c) =>
               c.type === "direct" && c.otherUser?.avatarKey ? (
                 <ProtectedImage
@@ -695,7 +709,15 @@ export default function App() {
                       )}
                     </span>
                     <div>
-                      <h2>{active.name}</h2>
+                      <h2 className="chat-title-wrap">
+                        <span>{active.name}</span>
+                        {active.type === "group" && active.aiEnabled && (
+                          <span className="ai-badge" title="Nhóm tích hợp AI">
+                            <Sparkles size={12} />
+                            Nhóm AI
+                          </span>
+                        )}
+                      </h2>
                       <small>
                         {active.stranger
                           ? "Người lạ"
@@ -978,7 +1000,10 @@ export default function App() {
                   {!active.avatarKey && <UsersRound size={38} />}
                 </span>
                 <h2>{active.name}</h2>
-                <small>{active.members.length} thành viên</small>
+                <small>
+                  {active.members.length} thành viên
+                  {active.aiEnabled ? " · Nhóm tích hợp AI" : " · Nhóm thường"}
+                </small>
               </div>
               <h4>Thành viên nhóm ({active.members.length})</h4>{" "}
               {isOwner && (

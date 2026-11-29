@@ -10,13 +10,18 @@ import {
   conversationList,
   conversationFilters,
   openDirectConversation,
+  createGroupConversation,
 } from "./conversations.service.js";
 export const router = Router();
 router.post("/conversations", async (req, res) => {
   if (!req.body || !["direct", "group"].includes(req.body.type))
     fail(422, "Loại hội thoại không hợp lệ");
   if (req.body.type === "direct") {
-    if (["memberIds", "name", "groupType"].some((key) => key in req.body))
+    if (
+      ["memberIds", "name", "groupType", "aiEnabled"].some(
+        (key) => key in req.body,
+      )
+    )
       fail(422, "Chat riêng chỉ nhận một người đích");
     const { conversation, created } = await openDirectConversation(
       req.user._id,
@@ -33,28 +38,16 @@ router.post("/conversations", async (req, res) => {
           .emit("conversation.updated", { conversationId: conversation._id });
     return res.status(created ? 201 : 200).json(conversation);
   }
-  let result;
-  await mongoose.connection.transaction(async (session) => {
-    if (req.body.type === "group") {
-      if (typeof req.body.name !== "string" || !req.body.name.trim())
-        fail(422, "Group name required");
-      [result] = await Conversation.create(
-        [
-          {
-            type: "group",
-            name: req.body.name.trim(),
-            createdBy: req.user._id,
-          },
-        ],
-        { session, ordered: true },
-      );
-      await Member.create(
-        [{ conversationId: result._id, userId: req.user._id, role: "owner" }],
-        { session, ordered: true },
-      );
-    } else fail(422, "Invalid conversation type");
-  });
-  res.status(201).json(result);
+  const { conversation, participantIds } = await createGroupConversation(
+    req.user._id,
+    req.body,
+  );
+  for (const id of participantIds)
+    req.app
+      .get("io")
+      ?.to("user:" + id)
+      .emit("conversation.updated", { conversationId: conversation._id });
+  res.status(201).json(conversation);
 });
 
 router.get("/conversations", async (req, res) =>
