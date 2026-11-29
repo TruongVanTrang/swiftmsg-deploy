@@ -17,6 +17,7 @@ export const Message = make(
     replyToId: ref("Message", false),
     forwardedFromId: ref("Message", false),
     recalledAt: Date,
+    deletedForUserIds: { type: [ref("User", false)], default: [] },
   },
   [
     [{ conversationId: 1, seq: 1 }, { unique: true }],

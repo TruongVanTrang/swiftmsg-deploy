@@ -1483,10 +1483,13 @@ small,
   margin: 4px 0 18px;
 }
 .friend-avatar {
+  position: relative;
   width: 52px;
   height: 52px;
+  min-width: 52px;
   background: #d8e2ff;
   border-radius: 50%;
+  overflow: hidden;
   display: grid;
   place-items: center;
   flex: none;
@@ -1495,11 +1498,16 @@ small,
 .lookup-result .friend-avatar {
   width: 72px;
   height: 72px;
+  min-width: 72px;
   margin: auto;
 }
 .friend-avatar .protected-image {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  max-width: none;
+  max-height: none;
   object-fit: cover;
   border-radius: 50%;
 }
@@ -1860,6 +1868,28 @@ small,
   background: #fff;
   text-align: left;
   cursor: pointer;
+}
+.create-group-member-row .avatar {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.create-group-member-row .avatar .protected-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 50%;
 }
 .create-group-member-row.selected {
   border-color: #0866d9;
@@ -2299,4 +2329,165 @@ small,
 .ai-reindex-btn:hover {
   border-color: #0866d9;
   color: #0866d9;
+}
+
+
+/* Fix: Chat Header Avatar, Friend Request Badge & Recall Dialog */
+.chat-heading .avatar {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.chat-heading .avatar .protected-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.rail-friends-btn {
+  position: relative;
+}
+.rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #0866d9;
+}
+.recall-dialog {
+  width: min(420px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+.recall-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.recall-dialog-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+.recall-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.recall-option-btn:hover {
+  border-color: #0866d9;
+  background: rgba(8, 102, 217, 0.05);
+}
+.recall-option-btn.is-danger:hover {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+.recall-option-btn strong {
+  font-size: 14px;
+  color: #111827;
+}
+.recall-option-btn.is-danger strong {
+  color: #dc2626;
+}
+.recall-option-btn small {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+
+/* Fix: Conversation AI badge aligned right & clickable file attachment card */
+.conversation .conversation-row-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.conversation .conversation-row-meta .ai-badge {
+  flex: 0 0 auto;
+  width: fit-content;
+  padding: 1px 5px;
+  font-size: 10px;
+}
+.attachment-file-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+.attachment-file-card:hover {
+  background: #ffffff;
+  border-color: #0866d9;
+}
+.message.mine .attachment-file-card {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+.message.mine .attachment-file-card:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.attachment-file-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(8, 102, 217, 0.12);
+  color: #0866d9;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.message.mine .attachment-file-icon {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.attachment-file-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.attachment-file-info b {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.attachment-file-info small {
+  font-size: 11px;
+  opacity: 0.8;
 }

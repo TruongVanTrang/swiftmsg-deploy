@@ -15,7 +15,10 @@ import { randomUUID } from "node:crypto";
 export const router = Router();
 router.get("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
-  const query = { conversationId: req.params.id };
+  const query = {
+    conversationId: req.params.id,
+    deletedForUserIds: { $ne: req.user._id },
+  };
   if (req.query.around) {
     const seq = Number(req.query.around);
     if (!Number.isFinite(seq)) fail(422, "Invalid cursor");
@@ -31,6 +34,7 @@ router.get("/conversations/:id/messages", async (req, res) => {
     const candidates = await Message.find({
       conversationId: req.params.id,
       recalledAt: null,
+      deletedForUserIds: { $ne: req.user._id },
       $or: [
         { normalizedContent: { $regex: regex } },
         { normalizedContent: { $exists: false } },
@@ -120,6 +124,21 @@ router.patch("/messages/:id", async (req, res) => {
   const m = await Message.findById(req.params.id);
   if (!m) fail(404, "Not found");
   await membership(m.conversationId, req.user._id);
+
+  // Thu hồi / xóa chỉ ở phía người dùng hiện tại
+  if (req.body.scope === "self" || req.body.deleteForMe === true) {
+    if (!same(m.senderId, req.user._id) && req.body.scope === "self") {
+      fail(403, "Access denied");
+    }
+    const updated = await Message.findByIdAndUpdate(
+      m._id,
+      { $addToSet: { deletedForUserIds: req.user._id } },
+      { returnDocument: "after" },
+    );
+    return res.json(updated);
+  }
+
+  // Thu hồi với cả hai bên (chỉ người gửi)
   if (!same(m.senderId, req.user._id) || req.body.recalled !== true)
     fail(403, "Access denied");
   m.content = "";

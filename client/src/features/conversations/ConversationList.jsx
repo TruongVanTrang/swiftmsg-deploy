@@ -169,23 +169,23 @@ export default function ConversationList({
               </span>
               <span className="conversation-copy">
                 <span className="conversation-row-heading">
-                  <span className="conversation-title-wrap">
-                    <b>{c.name}</b>
+                  <b>{c.name}</b>
+                  <span className="conversation-row-meta">
+                    <time
+                      dateTime={c.lastMessageAt || c.createdAt}
+                      title={new Date(
+                        c.lastMessageAt || c.createdAt,
+                      ).toLocaleString("vi-VN")}
+                    >
+                      {timestamp(c.lastMessageAt || c.createdAt)}
+                    </time>
                     {c.type === "group" && c.aiEnabled && (
                       <span className="ai-badge" title="Nhóm tích hợp AI">
-                        <Sparkles size={11} />
+                        <Sparkles size={10} />
                         AI
                       </span>
                     )}
                   </span>
-                  <time
-                    dateTime={c.lastMessageAt || c.createdAt}
-                    title={new Date(
-                      c.lastMessageAt || c.createdAt,
-                    ).toLocaleString("vi-VN")}
-                  >
-                    {timestamp(c.lastMessageAt || c.createdAt)}
-                  </time>
                 </span>
                 <span className="conversation-row-preview">
                   <small>{preview(c.lastMessageId)}</small>

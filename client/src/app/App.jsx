@@ -17,6 +17,7 @@ import {
   Search,
   Send,
   Paperclip,
+  FileText,
   Image as ImageIcon,
   PanelRightClose,
   PanelRightOpen,
@@ -55,6 +56,11 @@ function ProtectedImage({ path, token, onOpen }) {
     />
   ) : null;
 }
+function formatFileSize(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 function MessageImages({ messageId, token, onOpen }) {
   const [files, setFiles] = useState([]);
   useEffect(() => {
@@ -69,6 +75,39 @@ function MessageImages({ messageId, token, onOpen }) {
       cancelled = true;
     };
   }, [messageId]);
+
+  const openAttachment = async (f) => {
+    try {
+      const response = await fetch(
+        (api.defaults.baseURL || "/api") + "/attachments/" + f._id + "/content",
+        { headers: { Authorization: "Bearer " + token } },
+      );
+      if (!response.ok) return;
+      const rawBlob = await response.blob();
+      const typedBlob = new Blob([rawBlob], {
+        type: f.mimeType || rawBlob.type || "application/octet-stream",
+      });
+      const url = URL.createObjectURL(typedBlob);
+      const inlineSupported =
+        f.mimeType === "application/pdf" ||
+        f.mimeType?.startsWith("text/") ||
+        f.mimeType === "application/json" ||
+        f.mimeType?.startsWith("audio/") ||
+        f.mimeType?.startsWith("video/");
+      if (inlineSupported) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = f.originalName || "file";
+        link.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn mở tệp
+    }
+  };
+
   return files.map((f) =>
     ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
       f.mimeType,
@@ -80,10 +119,21 @@ function MessageImages({ messageId, token, onOpen }) {
         onOpen={onOpen}
       />
     ) : (
-      <span key={f._id} className="attachment-chip">
-        <Paperclip size={14} />
-        Tệp đính kèm
-      </span>
+      <button
+        type="button"
+        key={f._id}
+        className="attachment-file-card"
+        title={`Nhấn để mở ${f.originalName}`}
+        onClick={() => openAttachment(f)}
+      >
+        <span className="attachment-file-icon">
+          <FileText size={18} />
+        </span>
+        <span className="attachment-file-info">
+          <b>{f.originalName}</b>
+          <small>{formatFileSize(f.sizeBytes)}</small>
+        </span>
+      </button>
     ),
   );
 }
@@ -99,6 +149,8 @@ export default function App() {
   const [conversationLoading, setConversationLoading] = useState(false);
   const currentUserId = useRef(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  const [incomingFriendCount, setIncomingFriendCount] = useState(0);
+  const [recallTarget, setRecallTarget] = useState(null);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState(null);
@@ -291,26 +343,79 @@ export default function App() {
       if (active) socket.emit("conversation.join", active._id);
       reload();
     };
+    const onFriendshipUpdated = () => {
+      refreshList();
+      if (!currentUserId.current) return;
+      api
+        .get("/friendships")
+        .then((rows) => {
+          setIncomingFriendCount(
+            rows.filter(
+              (f) =>
+                f.status === "pending" &&
+                String(f.requestedBy) !== String(currentUserId.current),
+            ).length,
+          );
+        })
+        .catch(() => {});
+    };
     socket.on("message.created", reload);
     socket.on("message.updated", reload);
-    socket.on("friendship.updated", refreshList);
+    socket.on("friendship.updated", onFriendshipUpdated);
     socket.on("conversation.updated", refreshList);
     socket.on("conversation.read", refreshList);
     socket.on("connect", connected);
     const visible = () => {
-      if (!document.hidden && page === "chat") reload();
+      if (!document.hidden && page === "chat") {
+        reload();
+        onFriendshipUpdated();
+      }
     };
     document.addEventListener("visibilitychange", visible);
     return () => {
       document.removeEventListener("visibilitychange", visible);
       socket.off("message.created", reload);
       socket.off("message.updated", reload);
-      socket.off("friendship.updated", refreshList);
+      socket.off("friendship.updated", onFriendshipUpdated);
       socket.off("conversation.updated", refreshList);
       socket.off("conversation.read", refreshList);
       socket.off("connect", connected);
     };
   }, [active, user, page, refresh]);
+  const refreshFriendRequests = useCallback(async () => {
+    const uid = currentUserId.current;
+    if (!uid) return;
+    try {
+      const rows = await api.get("/friendships");
+      const count = rows.filter(
+        (f) => f.status === "pending" && String(f.requestedBy) !== String(uid),
+      ).length;
+      setIncomingFriendCount(count);
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời khi cập nhật badge
+    }
+  }, []);
+  useEffect(() => {
+    if (!user?._id) return;
+    currentUserId.current = user._id;
+    let cancelled = false;
+    api
+      .get("/friendships")
+      .then((rows) => {
+        if (cancelled) return;
+        setIncomingFriendCount(
+          rows.filter(
+            (f) =>
+              f.status === "pending" &&
+              String(f.requestedBy) !== String(user._id),
+          ).length,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?._id]);
   useEffect(() => {
     if (!shouldScrollBottomRef.current || !messages.length) return;
     shouldScrollBottomRef.current = false;
@@ -530,7 +635,10 @@ export default function App() {
       {friendsOpen && (
         <FriendsDialog
           user={user}
-          onClose={() => setFriendsOpen(false)}
+          onClose={() => {
+            setFriendsOpen(false);
+            refreshFriendRequests();
+          }}
           onChat={async (id) => {
             await openChat(id);
           }}
@@ -541,6 +649,81 @@ export default function App() {
             />
           )}
         />
+      )}
+      {recallTarget && (
+        <div
+          className="overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recall-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRecallTarget(null);
+          }}
+        >
+          <section className="dialog recall-dialog">
+            <header>
+              <h2 id="recall-dialog-title">Thu hồi tin nhắn</h2>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Đóng"
+                onClick={() => setRecallTarget(null)}
+              >
+                <CloseIcon size={18} />
+              </button>
+            </header>
+            <div className="create-group-body">
+              <p className="recall-dialog-desc">
+                Chọn cách bạn muốn thu hồi tin nhắn này:
+              </p>
+              <button
+                type="button"
+                className="recall-option-btn"
+                onClick={() => {
+                  const target = recallTarget;
+                  setRecallTarget(null);
+                  attempt(async () => {
+                    await api.patch(`/messages/${target._id}`, {
+                      scope: "self",
+                    });
+                    await history(active._id);
+                    await refresh();
+                  });
+                }}
+              >
+                <strong>Thu hồi ở phía tôi</strong>
+                <small>
+                  Chỉ ẩn tin nhắn này ở màn hình của bạn. Người khác vẫn xem được.
+                </small>
+              </button>
+              <button
+                type="button"
+                className="recall-option-btn is-danger"
+                onClick={() => {
+                  const target = recallTarget;
+                  setRecallTarget(null);
+                  attempt(async () => {
+                    await api.patch(`/messages/${target._id}`, {
+                      recalled: true,
+                    });
+                    await history(active._id);
+                    await refresh();
+                  });
+                }}
+              >
+                <strong>Thu hồi cho cả hai bên</strong>
+                <small>
+                  Xóa nội dung tin nhắn này với tất cả mọi người trong cuộc trò chuyện.
+                </small>
+              </button>
+            </div>
+            <div className="card-footer create-group-footer">
+              <button type="button" onClick={() => setRecallTarget(null)}>
+                Hủy
+              </button>
+            </div>
+          </section>
+        </div>
       )}
       {createGroupOpen && (
         <CreateGroupDialog
@@ -709,11 +892,21 @@ export default function App() {
           )}
         </button>
         <button
+          className="rail-friends-btn"
           title="Lời mời và bạn bè"
-          aria-label="Lời mời và bạn bè"
+          aria-label={
+            incomingFriendCount > 0
+              ? `Lời mời và bạn bè (${incomingFriendCount} lời mời mới)`
+              : "Lời mời và bạn bè"
+          }
           onClick={() => setFriendsOpen(true)}
         >
           <UserPlus size={25} />
+          {incomingFriendCount > 0 && (
+            <span className="rail-badge">
+              {incomingFriendCount > 99 ? "99+" : incomingFriendCount}
+            </span>
+          )}
         </button>
         <div className="rail-bottom">
           <button
@@ -821,6 +1014,27 @@ export default function App() {
                       ) : (
                         active.name?.slice(0, 1)
                       )}
+                      {active.type === "direct" && active.otherUser?.avatarKey ? (
+                        <ProtectedImage
+                          path={
+                            "/users/" +
+                            active.otherUser._id +
+                            "/avatar?v=" +
+                            active.otherUser.avatarKey
+                          }
+                          token={token}
+                        />
+                      ) : active.type === "group" && active.avatarKey ? (
+                        <ProtectedImage
+                          path={
+                            "/conversations/" +
+                            active._id +
+                            "/avatar?v=" +
+                            active.avatarKey
+                          }
+                          token={token}
+                        />
+                      ) : null}
                     </span>
                     <div>
                       <h2 className="chat-title-wrap">
@@ -1068,16 +1282,7 @@ export default function App() {
                           )}
                           {String(m.senderId?._id || m.senderId) ===
                             user._id && (
-                            <button
-                              onClick={() =>
-                                attempt(async () => {
-                                  await api.patch(`/messages/${m._id}`, {
-                                    recalled: true,
-                                  });
-                                  await history(active._id);
-                                })
-                              }
-                            >
+                            <button onClick={() => setRecallTarget(m)}>
                               Thu hồi
                             </button>
                           )}
