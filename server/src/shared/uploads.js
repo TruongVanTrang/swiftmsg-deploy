@@ -9,6 +9,7 @@ export const uploads = fileURLToPath(
 );
 await mkdir(uploads, { recursive: true });
 export const upload = multer({
+  defParamCharset: "utf8",
   storage: multer.diskStorage({
     destination: uploads,
     filename: (req, file, cb) => cb(null, randomUUID()),

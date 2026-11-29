@@ -353,11 +353,27 @@ export function createAuthRouter({
       if (!user) fail(401, "Tài khoản không tồn tại");
       return openSession(res, user);
     }
-    if (await User.exists({ email: payload.email }))
-      fail(
-        409,
-        "Email này đã có tài khoản. Hãy đăng nhập rồi liên kết Google trong phần Tài khoản.",
+    const existingUser = await User.findOne({ email: payload.email });
+    if (existingUser) {
+      if (!existingUser.emailVerifiedAt || payload.email_verified !== true)
+        fail(
+          409,
+          "Email này đã có tài khoản. Hãy đăng nhập rồi liên kết Google trong phần Tài khoản.",
+        );
+      await OAuthIdentity.updateOne(
+        { provider: "google", providerSubject: payload.sub },
+        {
+          $setOnInsert: {
+            userId: existingUser._id,
+            provider: "google",
+            providerSubject: payload.sub,
+            providerEmail: payload.email,
+          },
+        },
+        { upsert: true },
       );
+      return openSession(res, existingUser);
+    }
     const requiresEmailOtp = !(
       payload.email.endsWith("@gmail.com") ||
       (payload.email_verified === true && payload.hd)
