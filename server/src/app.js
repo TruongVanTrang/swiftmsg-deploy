@@ -3,6 +3,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import { authRouter } from "./features/auth/auth.routes.js";
 import { chatRouter } from "./features/chat/chat.routes.js";
+import { storage } from "./infrastructure/storage.service.js";
 export function createApp({ authRouter: customAuthRouter } = {}) {
   const app = express();
   app.use(
@@ -16,6 +17,7 @@ export function createApp({ authRouter: customAuthRouter } = {}) {
     res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
       database:
         mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+      storage: storage.getDriver(),
     }),
   );
   app.use("/api/auth", customAuthRouter || authRouter);

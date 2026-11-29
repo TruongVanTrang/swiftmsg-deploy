@@ -3,10 +3,8 @@ import mongoose from "mongoose";
 import { Conversation, Message, MessagePin, Attachment } from "../../models.js";
 import { fail, same, membership, notify } from "../../shared/chat-access.js";
 import { normalizeVietnamese, escapeRegex } from "../../shared/text.js";
-import { uploads } from "../../shared/uploads.js";
-import path from "node:path";
+import { storage } from "../../infrastructure/storage.service.js";
 import { randomUUID } from "node:crypto";
-import { copyFile } from "node:fs/promises";
 export const router = Router();
 router.get("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
@@ -257,10 +255,10 @@ router.post("/messages/:id/forwards", async (req, res) => {
     );
     for (const file of files) {
       const objectKey = randomUUID();
-      await copyFile(
-        path.join(uploads, file.objectKey),
-        path.join(uploads, objectKey),
-      );
+      await storage.copyObject({
+        sourceKey: file.objectKey,
+        destinationKey: objectKey,
+      });
       await Attachment.create(
         [
           {

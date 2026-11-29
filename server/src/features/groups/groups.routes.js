@@ -7,9 +7,10 @@ import {
   Attachment,
   ConversationMember as Member,
 } from "../../models.js";
+import { randomUUID } from "node:crypto";
 import { fail, same, membership } from "../../shared/chat-access.js";
-import { upload, uploads } from "../../shared/uploads.js";
-import path from "node:path";
+import { upload } from "../../shared/uploads.js";
+import { storage } from "../../infrastructure/storage.service.js";
 export const router = Router();
 router.get("/conversations/:id/members", async (req, res) => {
   await membership(req.params.id, req.user._id);
@@ -145,22 +146,33 @@ router.post(
       req.file.size > 5 * 1024 * 1024
     )
       fail(422, "JPG/PNG/WebP up to 5 MB");
-    const a = await Attachment.create({
-      uploadedBy: req.user._id,
-      conversationId: req.params.id,
-      purpose: "avatar",
-      objectKey: req.file.filename,
-      mimeType: req.file.mimetype,
-      originalName: "group-avatar",
-      sizeBytes: req.file.size,
+    const objectKey = randomUUID();
+    await storage.putObject({
+      key: objectKey,
+      body: req.file.buffer,
+      contentType: req.file.mimetype,
     });
-    res.json(
-      await Conversation.findByIdAndUpdate(
-        req.params.id,
-        { $set: { avatarKey: String(a._id) } },
-        { returnDocument: "after" },
-      ),
-    );
+    try {
+      const a = await Attachment.create({
+        uploadedBy: req.user._id,
+        conversationId: req.params.id,
+        purpose: "avatar",
+        objectKey,
+        mimeType: req.file.mimetype,
+        originalName: "group-avatar",
+        sizeBytes: req.file.size,
+      });
+      res.json(
+        await Conversation.findByIdAndUpdate(
+          req.params.id,
+          { $set: { avatarKey: String(a._id) } },
+          { returnDocument: "after" },
+        ),
+      );
+    } catch (err) {
+      await storage.deleteObject(objectKey);
+      throw err;
+    }
   },
 );
 
@@ -169,6 +181,10 @@ router.get("/conversations/:id/avatar", async (req, res) => {
   const c = await Conversation.findById(req.params.id);
   const a = c.avatarKey && (await Attachment.findById(c.avatarKey));
   if (!a) fail(404, "No group avatar");
-  res.set("Content-Type", a.mimeType).set("X-Content-Type-Options", "nosniff");
-  res.sendFile(path.join(uploads, a.objectKey));
+  await storage.streamObjectToResponse({
+    key: a.objectKey,
+    res,
+    contentType: a.mimeType,
+    cacheControl: "private, max-age=60",
+  });
 });
