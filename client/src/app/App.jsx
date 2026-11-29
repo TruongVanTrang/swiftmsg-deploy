@@ -1400,6 +1400,7 @@ export default function App() {
             <GroupAiPanel
               group={active}
               onClose={() => setAiPanelOpen(false)}
+              onJumpToMessage={(id) => attempt(() => goToMessage(id))}
             />
           )}
           {active?.type === "group" && infoOpen && (

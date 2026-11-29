@@ -7,6 +7,11 @@ import {
 } from "../../models.js";
 import { fail, membership } from "../../shared/chat-access.js";
 import { enqueueDocumentIndex } from "./ai.queue.js";
+import {
+  summarizeUnreadMessages,
+  searchGroupDecisions,
+  askGroupDocuments,
+} from "./ai.service.js";
 
 export const router = Router();
 
@@ -99,4 +104,45 @@ router.get("/groups/:id/ai/requests", async (req, res) => {
     .populate("requesterId", "displayName")
     .lean();
   res.json(rows);
+});
+
+router.post("/groups/:id/ai/summaries", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const includeRecent = req.body?.includeRecent === true;
+  const output = await summarizeUnreadMessages({
+    groupId: req.params.id,
+    userId: req.user._id,
+    includeRecent,
+  });
+  res.status(201).json(output);
+});
+
+router.post("/groups/:id/ai/decisions/search", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const question =
+    typeof req.body?.question === "string" ? req.body.question.trim() : "";
+  if (!question || question.length > 500) {
+    fail(422, "Vui lòng nhập câu hỏi từ 1 đến 500 ký tự");
+  }
+  const output = await searchGroupDecisions({
+    groupId: req.params.id,
+    userId: req.user._id,
+    question,
+  });
+  res.status(201).json(output);
+});
+
+router.post("/groups/:id/ai/documents/ask", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const question =
+    typeof req.body?.question === "string" ? req.body.question.trim() : "";
+  if (!question || question.length > 500) {
+    fail(422, "Vui lòng nhập câu hỏi từ 1 đến 500 ký tự");
+  }
+  const output = await askGroupDocuments({
+    groupId: req.params.id,
+    userId: req.user._id,
+    question,
+  });
+  res.status(201).json(output);
 });

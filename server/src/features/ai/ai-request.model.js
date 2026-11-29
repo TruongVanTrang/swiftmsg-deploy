@@ -21,6 +21,7 @@ export const AiRequest = make(
       {
         type: { type: String, enum: ["message", "document"], required: true },
         refId: { type: String, required: true },
+        messageId: { type: String, default: "" },
         label: { type: String, default: "" },
       },
     ],

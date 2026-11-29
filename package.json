@@ -5,6 +5,7 @@
   "scripts": {
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
+    "dev:worker": "npm --prefix server run worker",
     "install:all": "npm --prefix client install && npm --prefix server install",
     "db:init": "npm --prefix server run db:init",
     "db:start": "npm --prefix server run db:start",
