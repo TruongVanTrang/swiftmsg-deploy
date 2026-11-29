@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { writeFile, copyFile, unlink, stat } from "node:fs/promises";
+import { writeFile, readFile, copyFile, unlink, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import {
@@ -129,6 +129,29 @@ export function createStorageService({
       await unlink(path.join(localDir, key)).catch(() => {});
     },
 
+    async getObjectBuffer(key) {
+      if (resolveDriver() === "r2") {
+        const output = await resolveClient().send(
+          new GetObjectCommand({
+            Bucket: resolveBucket(),
+            Key: key,
+          }),
+        );
+        const body = output.Body;
+        if (body && typeof body.transformToByteArray === "function") {
+          return Buffer.from(await body.transformToByteArray());
+        }
+        const chunks = [];
+        const stream =
+          body instanceof ReadableStream ? Readable.fromWeb(body) : body;
+        for await (const chunk of stream) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        return Buffer.concat(chunks);
+      }
+      return readFile(path.join(localDir, key));
+    },
+
     async getPresignedDownloadUrl({ key, downloadName, expiresInSeconds = 300 }) {
       if (resolveDriver() !== "r2") return null;
       const command = new GetObjectCommand({
@@ -200,6 +223,7 @@ export const storage = {
   putObject: (args) => activeStorage.putObject(args),
   copyObject: (args) => activeStorage.copyObject(args),
   deleteObject: (key) => activeStorage.deleteObject(key),
+  getObjectBuffer: (key) => activeStorage.getObjectBuffer(key),
   getPresignedDownloadUrl: (args) => activeStorage.getPresignedDownloadUrl(args),
   streamObjectToResponse: (args) => activeStorage.streamObjectToResponse(args),
 };

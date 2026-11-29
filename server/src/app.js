@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { authRouter } from "./features/auth/auth.routes.js";
 import { chatRouter } from "./features/chat/chat.routes.js";
 import { storage } from "./infrastructure/storage.service.js";
+import { checkRedisHealth } from "./infrastructure/redis.js";
 export function createApp({ authRouter: customAuthRouter } = {}) {
   const app = express();
   app.use(
@@ -13,10 +14,11 @@ export function createApp({ authRouter: customAuthRouter } = {}) {
     }),
   );
   app.use(express.json({ limit: "64kb" }));
-  app.get("/api/health", (req, res) =>
+  app.get("/api/health", async (req, res) =>
     res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
       database:
         mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+      redis: await checkRedisHealth(),
       storage: storage.getDriver(),
     }),
   );

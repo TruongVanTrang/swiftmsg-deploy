@@ -4,6 +4,7 @@ import FriendsDialog from "../features/friends/FriendsDialog";
 import CreateGroupDialog from "../features/groups/CreateGroupDialog";
 import MessageSearchDialog from "../features/messages/MessageSearchDialog";
 import { highlightVietnamese } from "../features/messages/highlightVietnamese";
+import GroupAiPanel from "../features/ai/GroupAiPanel";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { api, setAccessToken, refreshSession } from "../shared/api";
 import ProfilePage from "../features/users/ProfilePage";
@@ -106,6 +107,7 @@ export default function App() {
   const highlightTimerRef = useRef(null);
   const imageInputRef = useRef(null);
   const [infoOpen, setInfoOpen] = useState(true);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [textDialog, setTextDialog] = useState(null);
   const askText = (title, initial, submit) =>
     setTextDialog({ title, value: initial, submit });
@@ -377,6 +379,7 @@ export default function App() {
     setChatSearch(null);
     setSearchOpen(false);
     setUploadState(null);
+    setAiPanelOpen(false);
     A(c);
     Y(null);
     M([]);
@@ -909,11 +912,29 @@ export default function App() {
                         <Search size={21} />
                       </button>
                     )}
+                    {active.type === "group" && active.aiEnabled && (
+                      <button
+                        className={`icon-button ${aiPanelOpen ? "is-active-ai" : ""}`}
+                        title="Trợ lý AI nhóm"
+                        aria-label="Trợ lý AI nhóm"
+                        onClick={() => {
+                          const next = !aiPanelOpen;
+                          setAiPanelOpen(next);
+                          if (next) setInfoOpen(false);
+                        }}
+                      >
+                        <Sparkles size={20} />
+                      </button>
+                    )}
                     <button
                       className="icon-button"
                       title="Thông tin hội thoại"
                       aria-label="Thông tin hội thoại"
-                      onClick={() => setInfoOpen(!infoOpen)}
+                      onClick={() => {
+                        const next = !infoOpen;
+                        setInfoOpen(next);
+                        if (next) setAiPanelOpen(false);
+                      }}
                     >
                       {infoOpen ? (
                         <PanelRightClose size={21} />
@@ -1170,6 +1191,12 @@ export default function App() {
               </>
             )}
           </main>
+          {active?.type === "group" && active.aiEnabled && aiPanelOpen && (
+            <GroupAiPanel
+              group={active}
+              onClose={() => setAiPanelOpen(false)}
+            />
+          )}
           {active?.type === "group" && infoOpen && (
             <aside className="info">
               <div className="info-title">

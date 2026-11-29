@@ -13,4 +13,12 @@ export const Attachment = make("Attachment", "attachments", {
     enum: ["pending", "ready", "attached"],
     default: "ready",
   },
+  aiIndexStatus: {
+    type: String,
+    enum: ["none", "pending", "processing", "ready", "failed"],
+    default: "none",
+  },
+  aiIndexError: String,
+  aiChunkCount: { type: Number, default: 0 },
+  aiIndexedAt: Date,
 });
