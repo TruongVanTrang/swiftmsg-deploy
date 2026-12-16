@@ -8,7 +8,7 @@ export const AiRequest = make(
     requesterId: ref("User"),
     kind: {
       type: String,
-      enum: ["summary", "decision_search", "document_ask"],
+      enum: ["summary", "decision_search", "document_ask", "inline_chat", "call_summary"],
       required: true,
     },
     prompt: { type: String, maxlength: 2000, default: "" },

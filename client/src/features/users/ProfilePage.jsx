@@ -1,4 +1,5 @@
 import GoogleButton from "../auth/GoogleButton";
+import { pushToast } from "../../shared/toastBus";
 import { useState } from "react";
 import {
   UserRound,
@@ -30,8 +31,7 @@ export default function ProfilePage({
       user.settings?.notificationsEnabled !== false,
     ),
     [busy, setBusy] = useState(false),
-    [uploading, setUploading] = useState(false),
-    [feedback, setFeedback] = useState("");
+    [uploading, setUploading] = useState(false);
   const menus = [
     ["profile", UserRound, "Hồ sơ cá nhân"],
     ["notifications", Bell, "Thông báo & Âm thanh"],
@@ -42,12 +42,11 @@ export default function ProfilePage({
     e.preventDefault();
     if (!name.trim()) return;
     setBusy(true);
-    setFeedback("");
     try {
       await onSave({ displayName: name.trim(), notificationsEnabled: enabled });
-      setFeedback("Đã cập nhật hồ sơ thành công!");
+      pushToast("Đã lưu thay đổi hồ sơ thành công!", "success");
     } catch (e) {
-      setFeedback(e.message);
+      pushToast(e.message || "Không thể lưu thay đổi", "error");
     } finally {
       setBusy(false);
     }
@@ -65,7 +64,6 @@ export default function ProfilePage({
             className={section === key ? "current" : ""}
             onClick={() => {
               setSection(key);
-              setFeedback("");
             }}
           >
             <Icon size={20} />
@@ -76,12 +74,6 @@ export default function ProfilePage({
       </aside>
       <main className="profile-content">
         <div className="profile-content-inner">
-          {feedback && (
-            <div className="profile-feedback" role="status">
-              <Check size={18} />
-              {feedback}
-            </div>
-          )}
           {section === "profile" ? (
             <form className="profile-card" onSubmit={save}>
               <div className="card-title-row">
@@ -90,7 +82,7 @@ export default function ProfilePage({
               </div>
               <p className="muted card-description">
                 Quản lý thông tin hiển thị, ảnh đại diện và thông tin liên hệ
-                của bạn trên ChatWeb.
+                của bạn trên SwiftMsg.
               </p>
               <div className="avatar-editor">
                 <div className="profile-avatar">
@@ -105,12 +97,11 @@ export default function ProfilePage({
                         const file = e.target.files[0];
                         if (!file) return;
                         setUploading(true);
-                        setFeedback("");
                         try {
                           await onAvatar(file);
-                          setFeedback("Đã cập nhật ảnh đại diện");
+                          pushToast("Đã cập nhật ảnh đại diện thành công!", "success");
                         } catch (e) {
-                          setFeedback(e.message);
+                          pushToast(e.message || "Cập nhật ảnh thất bại", "error");
                         } finally {
                           setUploading(false);
                           e.target.value = "";
@@ -178,7 +169,6 @@ export default function ProfilePage({
                   className="ghost"
                   onClick={() => {
                     setName(user.displayName);
-                    setFeedback("");
                   }}
                 >
                   <RotateCcw size={16} />
@@ -201,7 +191,7 @@ export default function ProfilePage({
             <form className="profile-card" onSubmit={save}>
               <h1>Thông báo & Âm thanh</h1>
               <p className="muted">
-                Quản lý cách ChatWeb thông báo khi có tin nhắn mới.
+                Quản lý cách SwiftMsg thông báo khi có tin nhắn mới.
               </p>
               <label className="toggle-row">
                 <div>
@@ -277,9 +267,9 @@ export default function ProfilePage({
                     link
                     onSuccess={() => {
                       setLinked(true);
-                      setFeedback("Đã liên kết Google");
+                      pushToast("Đã liên kết tài khoản Google thành công!", "success");
                     }}
-                    onError={(e) => setFeedback(e.message)}
+                    onError={(e) => pushToast(e.message || "Liên kết Google thất bại", "error")}
                   />
                 )}
               </div>

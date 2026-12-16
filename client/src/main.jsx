@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/zalo.css'
+import './styles/motion-and-calls.css'
 import App from './app/App.jsx'
 
 createRoot(document.getElementById('root')).render(

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Search,
   UsersRound,
@@ -8,7 +9,15 @@ import {
   X,
   LoaderCircle,
   Sparkles,
+  Pin,
+  PinOff,
+  BellOff,
+  Bell,
+  MoreHorizontal,
+  CheckCheck,
 } from "lucide-react";
+import { getAvatarTone, getInitials } from "../../shared/mediaUtils";
+
 const normalize = (value) =>
   value
     .normalize("NFD")
@@ -16,6 +25,7 @@ const normalize = (value) =>
     .replace(/[đĐ]/g, "d")
     .toLowerCase()
     .trim();
+
 function timestamp(value) {
   if (!value) return "";
   const date = new Date(value),
@@ -24,15 +34,29 @@ function timestamp(value) {
     ? date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
     : date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
 }
-function preview(message) {
+
+function preview(conversation, currentUserId) {
+  const message = conversation.lastMessageId;
   if (!message) return "Chưa có tin nhắn";
   if (message.recalledAt) return "Tin nhắn đã được thu hồi";
-  if (message.type === "attachment") return "Tệp: " + message.content;
-  return message.content || "Tin nhắn hệ thống";
+  if (message.type === "ai") return `✨ AI: ${message.content}`;
+  const senderId = String(message.senderId?._id || message.senderId || "");
+  const isMine = currentUserId && senderId === String(currentUserId);
+  const prefix = isMine
+    ? "Bạn: "
+    : conversation.type === "group" && conversation.lastSenderName
+      ? `${conversation.lastSenderName.split(/\s+/).slice(-1)[0]}: `
+      : "";
+  if (message.type === "attachment") return `${prefix}[Tệp] ${message.content}`;
+  return `${prefix}${message.content || "Tin nhắn hệ thống"}`;
 }
+
 export default function ConversationList({
   items,
   activeId,
+  currentUserId,
+  onlineUserIds,
+  typingByConversation,
   strangers,
   onFolderChange,
   query,
@@ -45,8 +69,20 @@ export default function ConversationList({
   onCreateGroup,
   onFindUser,
   onSelect,
+  onTogglePin,
+  onToggleMute,
+  onMarkRead,
   renderAvatar,
 }) {
+  const [menuOpenId, setMenuOpenId] = useState(null);
+
+  useEffect(() => {
+    if (!menuOpenId) return;
+    const close = () => setMenuOpenId(null);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [menuOpenId]);
+
   const folderItems = items.filter((c) => c.stranger === strangers),
     term = normalize(query);
   const visible = folderItems.filter(
@@ -58,20 +94,22 @@ export default function ConversationList({
     items
       .filter((c) => c.stranger === stranger)
       .reduce((n, c) => n + c.unreadCount, 0);
+
   return (
-    <aside className="list" aria-label="Danh sách hội thoại">
-      <div className="list-search">
+    <aside className="list zlist" aria-label="Danh sách hội thoại">
+      <div className="list-search zlist-search">
         <div className="search-field">
-          <Search size={17} />
+          <Search size={16} />
           <input
             aria-label="Tìm kiếm hội thoại"
-            placeholder="Tìm kiếm hội thoại…"
+            placeholder="Tìm kiếm…"
             value={query}
             maxLength={100}
             onChange={(e) => onQueryChange(e.target.value)}
           />
           {query && (
             <button
+              type="button"
               className="icon-button clear-search"
               aria-label="Xóa tìm kiếm"
               onClick={() => onQueryChange("")}
@@ -81,64 +119,73 @@ export default function ConversationList({
           )}
         </div>
         <button
-          className="icon-button"
-          title="Tạo nhóm trò chuyện mới"
-          aria-label="Tạo nhóm"
-          onClick={onCreateGroup}
-        >
-          <UsersRound size={21} />
-          <Plus size={10} />
-        </button>
-        <button
+          type="button"
           className="icon-button"
           title="Tìm người bằng số điện thoại"
           aria-label="Tìm người bằng số điện thoại"
           onClick={onFindUser}
         >
-          <UserPlus size={21} />
+          <UserPlus size={19} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          title="Tạo nhóm trò chuyện mới"
+          aria-label="Tạo nhóm"
+          onClick={onCreateGroup}
+        >
+          <UsersRound size={19} />
+          <Plus size={10} />
         </button>
       </div>
-      <div className="tabs" role="tablist" aria-label="Phân loại hội thoại">
-        {[
-          [false, "Chat chính"],
-          [true, "Người lạ"],
-        ].map(([value, label]) => (
-          <button
-            role="tab"
-            aria-selected={strangers === value}
-            key={label}
-            className={strangers === value ? "selected" : ""}
-            onClick={() => onFolderChange(value)}
-          >
-            {label}
-            {totalUnread(value) > 0 && (
-              <span
-                className="tab-unread"
-                aria-label={`${totalUnread(value)} tin chưa đọc`}
-              >
-                {totalUnread(value) > 99 ? "99+" : totalUnread(value)}
-              </span>
-            )}
-          </button>
-        ))}
+
+      <div className="zlist-filter-bar">
+        <div className="tabs" role="tablist" aria-label="Phân loại hội thoại">
+          {[
+            [false, "Chat chính"],
+            [true, "Người lạ"],
+          ].map(([value, label]) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={strangers === value}
+              key={label}
+              className={strangers === value ? "selected" : ""}
+              onClick={() => onFolderChange(value)}
+            >
+              {label}
+              {totalUnread(value) > 0 && (
+                <span
+                  className="tab-unread"
+                  aria-label={`${totalUnread(value)} tin chưa đọc`}
+                >
+                  {totalUnread(value) > 99 ? "99+" : totalUnread(value)}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <label className={`zunread-pill ${unreadOnly ? "is-active" : ""}`}>
+          <input
+            type="checkbox"
+            checked={unreadOnly}
+            onChange={(e) => onUnreadChange(e.target.checked)}
+          />
+          <span>Chưa đọc</span>
+        </label>
       </div>
-      <label className="unread-filter">
-        <input
-          type="checkbox"
-          checked={unreadOnly}
-          onChange={(e) => onUnreadChange(e.target.checked)}
-        />
-        Chỉ chưa đọc
-      </label>
+
       {error && (
         <div className="conversation-list-error" role="alert">
           <p>{error}</p>
-          <button onClick={onRetry}>
+          <button type="button" onClick={onRetry}>
             <RefreshCw size={14} />
             Thử lại
           </button>
         </div>
       )}
+
       <div
         className="conversation-scroll"
         role="tabpanel"
@@ -151,51 +198,153 @@ export default function ConversationList({
             Đang tải hội thoại…
           </div>
         ) : visible.length ? (
-          visible.map((c) => (
-            <button
-              key={c._id}
-              className={`conversation ${activeId === c._id ? "selected" : ""} ${c.unreadCount > 0 ? "is-unread" : ""}`}
-              aria-current={activeId === c._id ? "true" : undefined}
-              aria-label={`${c.name}${c.unreadCount > 0 ? `, ${c.unreadCount} tin chưa đọc` : ""}`}
-              onClick={() => onSelect(c)}
-            >
-              <span className="avatar">
-                {c.type === "group" ? (
-                  <UsersRound size={23} />
-                ) : (
-                  c.name?.slice(0, 1)
-                )}
-                {renderAvatar(c)}
-              </span>
-              <span className="conversation-copy">
-                <span className="conversation-row-heading">
-                  <b>{c.name}</b>
-                  <span className="conversation-row-meta">
-                    <time
-                      dateTime={c.lastMessageAt || c.createdAt}
-                      title={new Date(
-                        c.lastMessageAt || c.createdAt,
-                      ).toLocaleString("vi-VN")}
-                    >
-                      {timestamp(c.lastMessageAt || c.createdAt)}
-                    </time>
-                    {c.type === "group" && c.aiEnabled && (
-                      <span className="ai-badge" title="Nhóm tích hợp AI">
-                        <Sparkles size={10} />
-                        AI
-                      </span>
+          visible.map((c) => {
+            const tone = getAvatarTone(c._id || c.name);
+            const isOnline =
+              c.type === "direct" &&
+              c.otherUser?._id &&
+              onlineUserIds?.has(String(c.otherUser._id));
+            const typingCount = typingByConversation?.[c._id]?.size || 0;
+            const isMenuOpen = menuOpenId === c._id;
+
+            return (
+              <div
+                key={c._id}
+                className={`zconv-item-wrap ${isMenuOpen ? "is-menu-open" : ""}`}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenuOpenId((prev) => (prev === c._id ? null : c._id));
+                }}
+              >
+                <button
+                  type="button"
+                  className={`conversation zconv-item ${activeId === c._id ? "selected" : ""} ${
+                    c.unreadCount > 0 ? "is-unread" : ""
+                  }`}
+                  aria-current={activeId === c._id ? "true" : undefined}
+                  aria-label={`${c.name}${c.unreadCount > 0 ? `, ${c.unreadCount} tin chưa đọc` : ""}`}
+                  onClick={() => onSelect(c)}
+                >
+                  <span
+                    className="avatar zconv-avatar"
+                    style={{ background: tone.bg, color: tone.fg }}
+                  >
+                    {c.type === "group" ? (
+                      <UsersRound size={21} />
+                    ) : (
+                      getInitials(c.name)
                     )}
+                    {renderAvatar(c)}
+                    {isOnline && <i className="zonline-dot" />}
                   </span>
-                </span>
-                <span className="conversation-row-preview">
-                  <small>{preview(c.lastMessageId)}</small>
-                  {c.unreadCount > 0 && (
-                    <em>{c.unreadCount > 99 ? "99+" : c.unreadCount}</em>
-                  )}
-                </span>
-              </span>
-            </button>
-          ))
+
+                  <span className="conversation-copy">
+                    <span className="conversation-row-heading">
+                      <span className="zconv-title-wrap">
+                        <b title={c.name}>{c.name}</b>
+                      </span>
+                      <span className="conversation-row-meta">
+                        {c.type === "group" && c.aiEnabled && (
+                          <span className="zconv-ai-tag" title="Nhóm tích hợp AI">
+                            <Sparkles size={10} />
+                            AI
+                          </span>
+                        )}
+                        {c.pinnedAt && (
+                          <Pin size={12} className="zconv-pin-icon" title="Đã ghim" />
+                        )}
+                        {c.muted && (
+                          <BellOff
+                            size={12}
+                            className="zconv-mute-icon"
+                            title="Đã tắt thông báo"
+                          />
+                        )}
+                        <time
+                          dateTime={c.lastMessageAt || c.createdAt}
+                          title={new Date(
+                            c.lastMessageAt || c.createdAt,
+                          ).toLocaleString("vi-VN")}
+                        >
+                          {timestamp(c.lastMessageAt || c.createdAt)}
+                        </time>
+                      </span>
+                    </span>
+
+                    <span className="conversation-row-preview">
+                      {typingCount > 0 ? (
+                        <small className="zconv-typing">Đang soạn tin…</small>
+                      ) : (
+                        <small>{preview(c, currentUserId)}</small>
+                      )}
+                      {c.unreadCount > 0 && (
+                        <em className={c.muted ? "is-muted-badge" : ""}>
+                          {c.unreadCount > 99 ? "99+" : c.unreadCount}
+                        </em>
+                      )}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="zconv-more-btn"
+                  title="Tùy chọn hội thoại"
+                  aria-label={`Tùy chọn cho ${c.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpenId((prev) => (prev === c._id ? null : c._id));
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+
+                {isMenuOpen && (
+                  <div
+                    className="zconv-context-menu"
+                    role="menu"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpenId(null);
+                        onTogglePin?.(c);
+                      }}
+                    >
+                      {c.pinnedAt ? <PinOff size={14} /> : <Pin size={14} />}
+                      <span>{c.pinnedAt ? "Bỏ ghim hội thoại" : "Ghim hội thoại"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpenId(null);
+                        onToggleMute?.(c);
+                      }}
+                    >
+                      {c.muted ? <Bell size={14} /> : <BellOff size={14} />}
+                      <span>{c.muted ? "Bật thông báo" : "Tắt thông báo"}</span>
+                    </button>
+                    {c.unreadCount > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpenId(null);
+                          onMarkRead?.(c);
+                        }}
+                      >
+                        <CheckCheck size={14} />
+                        <span>Đánh dấu đã đọc</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
         ) : (
           !error && (
             <div className="conversation-empty" role="status">
@@ -219,7 +368,9 @@ export default function ConversationList({
                       : "Bấm biểu tượng thêm bạn để tìm người bằng số điện thoại."}
               </p>
               {term && (
-                <button onClick={() => onQueryChange("")}>Xóa tìm kiếm</button>
+                <button type="button" onClick={() => onQueryChange("")}>
+                  Xóa tìm kiếm
+                </button>
               )}
             </div>
           )

@@ -1,6 +1,7 @@
 import { EmailVerification } from "./features/auth/email-verification.model.js";
+import { PasswordReset } from "./features/auth/password-reset.model.js";
 import { OAuthIdentity } from "./features/auth/oauth-identity.model.js";
-export { EmailVerification, OAuthIdentity };
+export { EmailVerification, PasswordReset, OAuthIdentity };
 export { User } from "./features/users/user.model.js";
 export { Session } from "./features/auth/session.model.js";
 export { Friendship } from "./features/friends/friendship.model.js";
@@ -26,6 +27,7 @@ import { DocumentChunk } from "./features/ai/document-chunk.model.js";
 import { AiRequest } from "./features/ai/ai-request.model.js";
 export const models = [
   EmailVerification,
+  PasswordReset,
   OAuthIdentity,
   User,
   Session,

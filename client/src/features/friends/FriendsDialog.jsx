@@ -11,14 +11,14 @@ import {
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
+import { pushToast } from "../../shared/toastBus";
 export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
   const [tab, setTab] = useState("lookup"),
     [phone, setPhone] = useState(""),
     [result, setResult] = useState(null),
     [relations, setRelations] = useState([]),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [error, setError] = useState("");
   const load = () => api.get("/friendships").then(setRelations);
   useEffect(() => {
     let mounted = true;
@@ -54,7 +54,6 @@ export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
   const run = async (fn) => {
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await fn();
     } catch (e) {
@@ -74,7 +73,7 @@ export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
     run(async () => {
       await api.post("/friendships", { userId: id });
       await load();
-      setNotice("Đã gửi lời mời kết bạn");
+      pushToast("Đã gửi lời mời kết bạn", "success");
       if (result)
         setResult(await api.get("/users/phone-lookup", { params: { phone } }));
     });
@@ -82,12 +81,13 @@ export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
     run(async () => {
       await api.patch(`/friendships/${id}`, { status });
       await load();
-      setNotice(
+      pushToast(
         status === "accepted"
-          ? "Đã chấp nhận lời mời"
+          ? "Đã chấp nhận lời mời kết bạn"
           : status === "rejected"
-            ? "Đã từ chối lời mời"
-            : "Đã hủy lời mời",
+            ? "Đã từ chối lời mời kết bạn"
+            : "Đã hủy lời mời kết bạn",
+        "success",
       );
       if (result)
         setResult(
@@ -146,7 +146,6 @@ export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
               onClick={() => {
                 setTab(key);
                 setError("");
-                setNotice("");
               }}
             >
               {label}
@@ -171,15 +170,10 @@ export default function FriendsDialog({ user, onClose, onChat, renderAvatar }) {
             {error}
           </p>
         )}
-        {notice && (
-          <p className="auth-success" role="status">
-            {notice}
-          </p>
-        )}
         {tab === "lookup" ? (
           <div className="lookup-body">
             <p className="muted">
-              Nhập số điện thoại để tìm và kết nối với người dùng ChatWeb.
+              Nhập số điện thoại để tìm và kết nối với người dùng SwiftMsg.
             </p>
             <form onSubmit={search}>
               <label>

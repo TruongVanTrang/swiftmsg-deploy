@@ -86,9 +86,21 @@ export async function conversationList(
   return conversations
     .map((c) => {
       const list = membersById.get(String(c._id)) || [];
+      const ownMember = ownById.get(String(c._id));
       const other = list.find(
         (m) => m.userId && String(m.userId._id) !== String(userId),
       )?.userId;
+      const otherReadSeq = list.reduce((max, m) => {
+        if (!m.userId || String(m.userId._id) === String(userId)) return max;
+        return Math.max(max, m.lastReadSeq || 0);
+      }, 0);
+      const lastSenderId = c.lastMessageId?.senderId
+        ? String(c.lastMessageId.senderId)
+        : null;
+      const lastSenderName = lastSenderId
+        ? list.find((m) => m.userId && String(m.userId._id) === lastSenderId)
+            ?.userId?.displayName || ""
+        : "";
       return {
         ...c,
         name:
@@ -100,7 +112,11 @@ export async function conversationList(
         stranger:
           c.type === "direct" && (!other || !friends.has(String(other._id))),
         unreadCount: unreadById.get(String(c._id)) || 0,
-        lastReadSeq: ownById.get(String(c._id)).lastReadSeq,
+        lastReadSeq: ownMember.lastReadSeq,
+        otherReadSeq,
+        lastSenderName,
+        pinnedAt: ownMember.pinnedAt || null,
+        muted: Boolean(ownMember.muted),
       };
     })
     .filter(
@@ -110,12 +126,16 @@ export async function conversationList(
         (!unreadOnly || c.unreadCount > 0) &&
         (!q || normalizeSearch(c.name || "").includes(q)),
     )
-    .sort(
-      (a, b) =>
+    .sort((a, b) => {
+      const pinA = a.pinnedAt ? new Date(a.pinnedAt).getTime() : 0;
+      const pinB = b.pinnedAt ? new Date(b.pinnedAt).getTime() : 0;
+      if (pinA !== pinB) return pinB - pinA;
+      return (
         new Date(b.lastMessageAt || b.createdAt) -
           new Date(a.lastMessageAt || a.createdAt) ||
-        String(b._id).localeCompare(String(a._id)),
-    );
+        String(b._id).localeCompare(String(a._id))
+      );
+    });
 }
 export async function openDirectConversation(userId, targetId) {
   if (typeof targetId !== "string" || !mongoose.isObjectIdOrHexString(targetId))

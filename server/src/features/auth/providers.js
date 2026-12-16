@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import { OAuth2Client } from "google-auth-library";
 import { fail } from "./validation.js";
-export async function sendOtpEmail({ to, code }) {
+export async function sendOtpEmail({ to, code, purpose = "register" }) {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } =
     process.env;
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASSWORD || !SMTP_FROM)
@@ -18,12 +18,17 @@ export async function sendOtpEmail({ to, code }) {
     connectionTimeout: 10000,
     socketTimeout: 15000,
   });
+  const isReset = purpose === "password-reset";
   try {
     const result = await transport.sendMail({
       from: SMTP_FROM,
       to,
-      subject: "Mã xác minh đăng ký ChatWeb",
-      text: `Mã xác minh ChatWeb của bạn là ${code}. Mã có hiệu lực 5 phút. Không chia sẻ mã này với người khác. Nếu không yêu cầu đăng ký, hãy bỏ qua email này.`,
+      subject: isReset
+        ? "Mã đặt lại mật khẩu SwiftMsg"
+        : "Mã xác minh đăng ký SwiftMsg",
+      text: isReset
+        ? `Mã xác minh đặt lại mật khẩu SwiftMsg của bạn là ${code}. Mã có hiệu lực 5 phút. Không chia sẻ mã này với bất kỳ ai. Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.`
+        : `Mã xác minh SwiftMsg của bạn là ${code}. Mã có hiệu lực 5 phút. Không chia sẻ mã này với người khác. Nếu không yêu cầu đăng ký, hãy bỏ qua email này.`,
     });
     if (!result.accepted?.length) throw Error("Rejected recipient");
   } catch {

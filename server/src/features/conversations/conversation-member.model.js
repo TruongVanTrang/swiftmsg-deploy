@@ -5,12 +5,18 @@ export const ConversationMember = make(
   {
     conversationId: ref("Conversation"),
     userId: ref("User"),
-    role: { type: String, enum: ["owner", "member"], default: "member" },
+    role: {
+      type: String,
+      enum: ["owner", "deputy", "member"],
+      default: "member",
+    },
     status: { type: String, enum: ["active", "left"], default: "active" },
     joinedAt: { type: Date, default: Date.now },
     leftAt: Date,
     lastReadSeq: { type: Number, default: 0 },
     lastReadAt: Date,
+    pinnedAt: Date,
+    muted: { type: Boolean, default: false },
   },
   [
     [{ conversationId: 1, userId: 1 }, { unique: true }],
@@ -19,6 +25,14 @@ export const ConversationMember = make(
       {
         unique: true,
         partialFilterExpression: { role: "owner", status: "active" },
+      },
+    ],
+    [
+      { conversationId: 1, role: 1 },
+      {
+        name: "unique_active_deputy_per_conversation",
+        unique: true,
+        partialFilterExpression: { role: "deputy", status: "active" },
       },
     ],
     [{ userId: 1, status: 1 }, {}],

@@ -1,0 +1,919 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Mic,
+  MicOff,
+  Video,
+  VideoOff,
+  PhoneOff,
+  AudioLines,
+  Sparkles,
+  Minimize2,
+  Maximize2,
+  UsersRound,
+  LoaderCircle,
+  Send,
+  CheckCircle2,
+  Radio,
+} from "lucide-react";
+import { api } from "../../shared/api";
+import { socket } from "../../shared/socket";
+import { ProtectedImage } from "../../shared/ProtectedImage";
+import { getAvatarTone, getInitials } from "../../shared/mediaUtils";
+import { createCallAudioPipeline } from "./callAudio";
+
+const ICE_SERVERS = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ],
+};
+
+function RemoteTile({ participant, stream, token }) {
+  const videoRef = useRef(null);
+  const audioRef = useRef(null);
+  const tone = getAvatarTone(participant.userId || participant.displayName);
+  const hasVideo = Boolean(
+    participant.camOn && stream?.getVideoTracks?.().some((t) => t.enabled),
+  );
+
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+    }
+    if (audioRef.current && stream) {
+      audioRef.current.srcObject = stream;
+    }
+  }, [stream, hasVideo]);
+
+  return (
+    <div className={`zcall-tile ${hasVideo ? "has-video" : ""}`}>
+      {stream && <audio ref={audioRef} autoPlay playsInline />}
+      {hasVideo ? (
+        <video ref={videoRef} autoPlay playsInline className="zcall-tile-video" />
+      ) : (
+        <div className="zcall-tile-avatar-wrap">
+          <span
+            className="zcall-tile-avatar"
+            style={{ background: tone.bg, color: tone.fg }}
+          >
+            {getInitials(participant.displayName)}
+            {participant.avatarKey && (
+              <ProtectedImage
+                path={`/users/${participant.userId}/avatar?v=${participant.avatarKey}`}
+                token={token}
+                alt={participant.displayName}
+              />
+            )}
+          </span>
+        </div>
+      )}
+      <div className="zcall-tile-footer">
+        <span className="zcall-tile-name">{participant.displayName}</span>
+        <span className="zcall-tile-badges">
+          {participant.noiseSuppression && (
+            <span title="Đang bật khử tiếng ồn">
+              <AudioLines size={12} />
+            </span>
+          )}
+          {participant.micOn ? (
+            <Mic size={13} />
+          ) : (
+            <MicOff size={13} className="is-off" />
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function CallModal({
+  conversation,
+  user,
+  token,
+  initialStream,
+  initialCallType = "audio",
+  initialMicOn = true,
+  initialCamOn = false,
+  initialNoiseSuppression = true,
+  onEnded,
+  onSummaryPosted,
+}) {
+  const isGroup = conversation?.type === "group";
+  const conversationId = String(conversation._id);
+
+  const [micOn, setMicOn] = useState(initialMicOn);
+  const [camOn, setCamOn] = useState(initialCamOn);
+  const [noiseSuppression, setNoiseSuppression] = useState(
+    initialNoiseSuppression,
+  );
+  const [minimized, setMinimized] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [voiceLevel, setVoiceLevel] = useState(0);
+  const [participants, setParticipants] = useState([]);
+  const [remoteStreams, setRemoteStreams] = useState({});
+  const [statusText, setStatusText] = useState("Đang kết nối cuộc gọi…");
+
+  // AI Tóm tắt cuộc gọi nhóm
+  const [aiNotesOpen, setAiNotesOpen] = useState(isGroup);
+  const [speechActive, setSpeechActive] = useState(false);
+  const [speechSupported] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+  );
+  const [transcriptLines, setTranscriptLines] = useState([]);
+  const [manualNote, setManualNote] = useState("");
+  const [summarizing, setSummarizing] = useState(false);
+  const [summaryDone, setSummaryDone] = useState("");
+  const [callError, setCallError] = useState("");
+
+  const rawStreamRef = useRef(initialStream);
+  const outboundStreamRef = useRef(null);
+  const audioPipelineRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const peersRef = useRef(new Map());
+  const recognitionRef = useRef(null);
+  const secondsRef = useRef(0);
+  const cleanedUpRef = useRef(false);
+
+  // Bộ đếm thời gian cuộc gọi
+  useEffect(() => {
+    const t = setInterval(() => {
+      setSeconds((s) => {
+        secondsRef.current = s + 1;
+        return s + 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Khởi tạo Audio Pipeline khử tiếng ồn + Outbound MediaStream + WebRTC Signaling
+  const createPeerConnection = useCallback(
+    (targetUserId) => {
+      const uid = String(targetUserId);
+      if (peersRef.current.has(uid)) return peersRef.current.get(uid);
+      const pc = new RTCPeerConnection(ICE_SERVERS);
+
+      const outbound = outboundStreamRef.current;
+      if (outbound) {
+        for (const track of outbound.getTracks()) {
+          pc.addTrack(track, outbound);
+        }
+      }
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) {
+          socket.emit("call.signal", {
+            conversationId,
+            targetUserId: uid,
+            data: { candidate: e.candidate },
+          });
+        }
+      };
+
+      pc.ontrack = (e) => {
+        const [stream] = e.streams;
+        if (stream) {
+          setRemoteStreams((prev) => ({ ...prev, [uid]: stream }));
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+          // Giữ peer cho tới khi peer-left để tránh chớp khi ICE reconnect
+        }
+      };
+
+      peersRef.current.set(uid, pc);
+      return pc;
+    },
+    [conversationId],
+  );
+
+  const cleanupMedia = useCallback(() => {
+    if (cleanedUpRef.current) return;
+    cleanedUpRef.current = true;
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    for (const pc of peersRef.current.values()) {
+      try {
+        pc.close();
+      } catch {
+        // ignore
+      }
+    }
+    peersRef.current.clear();
+    audioPipelineRef.current?.dispose?.();
+    rawStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+    outboundStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+  }, []);
+
+  useEffect(() => {
+    const raw = rawStreamRef.current;
+    const pipeline = createCallAudioPipeline(raw, initialNoiseSuppression);
+    audioPipelineRef.current = pipeline;
+
+    const outbound = new MediaStream();
+    if (pipeline.outputTrack) {
+      pipeline.outputTrack.enabled = initialMicOn;
+      outbound.addTrack(pipeline.outputTrack);
+    }
+    for (const vTrack of raw?.getVideoTracks?.() || []) {
+      vTrack.enabled = initialCamOn;
+      outbound.addTrack(vTrack);
+    }
+    outboundStreamRef.current = outbound;
+
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = outbound;
+    }
+
+    // Đo mức âm thanh voice meter cho avatar của chính mình
+    let rafId;
+    const pollLevel = () => {
+      setVoiceLevel(pipeline.getLevel());
+      rafId = requestAnimationFrame(pollLevel);
+    };
+    pollLevel();
+
+    // Thông báo server tham gia / bắt đầu cuộc gọi
+    socket.emit(
+      "call.start",
+      {
+        conversationId,
+        callType: initialCallType,
+        micOn: initialMicOn,
+        camOn: initialCamOn,
+        noiseSuppression: initialNoiseSuppression,
+      },
+      (res) => {
+        if (!res?.ok) {
+          setCallError(res?.message || "Không thể kết nối cuộc gọi");
+          return;
+        }
+        setParticipants(res.call?.participants || []);
+        setStatusText(
+          (res.call?.participants?.length || 1) > 1
+            ? "Đang trong cuộc gọi"
+            : isGroup
+              ? "Đang đổ chuông mời thành viên nhóm…"
+              : "Đang đổ chuông…",
+        );
+      },
+    );
+
+    const onCallState = (state) => {
+      if (String(state?.conversationId) !== conversationId) return;
+      setParticipants(state.participants || []);
+      if ((state.participants?.length || 0) > 1) {
+        setStatusText("Đang kết nối trò chuyện");
+      }
+    };
+
+    const onPeerJoined = async ({ conversationId: cid, participant } = {}) => {
+      if (String(cid) !== conversationId || !participant) return;
+      const targetId = String(participant.userId);
+      if (targetId === String(user._id)) return;
+      try {
+        const pc = createPeerConnection(targetId);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit("call.signal", {
+          conversationId,
+          targetUserId: targetId,
+          data: { sdp: pc.localDescription },
+        });
+      } catch {
+        // ignore signaling race
+      }
+    };
+
+    const onSignal = async ({ conversationId: cid, fromUserId, data } = {}) => {
+      if (String(cid) !== conversationId || !fromUserId || !data) return;
+      const pc = createPeerConnection(fromUserId);
+      try {
+        if (data.sdp) {
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          if (data.sdp.type === "offer") {
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            socket.emit("call.signal", {
+              conversationId,
+              targetUserId: fromUserId,
+              data: { sdp: pc.localDescription },
+            });
+          }
+        } else if (data.candidate) {
+          await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+        }
+      } catch {
+        // ignore stale ICE candidate
+      }
+    };
+
+    const onPeerLeft = ({ conversationId: cid, userId: leftId } = {}) => {
+      if (String(cid) !== conversationId || !leftId) return;
+      const uid = String(leftId);
+      const pc = peersRef.current.get(uid);
+      if (pc) {
+        pc.close();
+        peersRef.current.delete(uid);
+      }
+      setRemoteStreams((prev) => {
+        const next = { ...prev };
+        delete next[uid];
+        return next;
+      });
+    };
+
+    const onRejected = ({ conversationId: cid } = {}) => {
+      if (String(cid) !== conversationId) return;
+      if (!isGroup) {
+        setStatusText("Người nhận đã từ chối cuộc gọi");
+      }
+    };
+
+    const onTranscript = ({ conversationId: cid, speaker, text, time } = {}) => {
+      if (String(cid) !== conversationId || !text) return;
+      setTranscriptLines((prev) => [
+        ...prev,
+        { id: `${Date.now()}-${Math.random()}`, speaker, text, time },
+      ]);
+    };
+
+    socket.on("call.state", onCallState);
+    socket.on("call.peer-joined", onPeerJoined);
+    socket.on("call.signal", onSignal);
+    socket.on("call.peer-left", onPeerLeft);
+    socket.on("call.rejected", onRejected);
+    socket.on("call.transcript", onTranscript);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      socket.off("call.state", onCallState);
+      socket.off("call.peer-joined", onPeerJoined);
+      socket.off("call.signal", onSignal);
+      socket.off("call.peer-left", onPeerLeft);
+      socket.off("call.rejected", onRejected);
+      socket.off("call.transcript", onTranscript);
+      socket.emit("call.leave", { conversationId });
+      cleanupMedia();
+    };
+  }, [
+    conversationId,
+    initialCallType,
+    initialMicOn,
+    initialCamOn,
+    initialNoiseSuppression,
+    isGroup,
+    user._id,
+    createPeerConnection,
+    cleanupMedia,
+  ]);
+
+  // Đồng bộ gắn video preview khi bật cam hoặc phóng to/thu nhỏ
+  useEffect(() => {
+    if (!minimized && camOn && localVideoRef.current && outboundStreamRef.current) {
+      localVideoRef.current.srcObject = outboundStreamRef.current;
+    }
+  }, [camOn, minimized]);
+
+  // Web Speech API (vi-VN) tự động ghi chép lời nói cho AI tóm tắt cuộc gọi nhóm
+  useEffect(() => {
+    if (!isGroup || !speechActive || !speechSupported) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      return;
+    }
+    const SpeechRec =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    let alive = true;
+    const rec = new SpeechRec();
+    rec.lang = "vi-VN";
+    rec.continuous = true;
+    rec.interimResults = false;
+
+    rec.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        if (res.isFinal) {
+          const spoken = res[0]?.transcript?.trim();
+          if (spoken) {
+            const time = new Date().toLocaleTimeString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            setTranscriptLines((prev) => [
+              ...prev,
+              {
+                id: `${Date.now()}-${i}`,
+                speaker: user.displayName,
+                text: spoken,
+                time,
+              },
+            ]);
+            socket.emit("call.transcript", {
+              conversationId,
+              speaker: user.displayName,
+              text: spoken,
+              time,
+            });
+          }
+        }
+      }
+    };
+
+    rec.onend = () => {
+      if (alive) {
+        try {
+          rec.start();
+        } catch {
+          // ignore restart error
+        }
+      }
+    };
+
+    try {
+      rec.start();
+      recognitionRef.current = rec;
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      alive = false;
+      try {
+        rec.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, [isGroup, speechActive, speechSupported, conversationId, user.displayName]);
+
+  const toggleMic = () => {
+    const next = !micOn;
+    setMicOn(next);
+    if (audioPipelineRef.current?.outputTrack) {
+      audioPipelineRef.current.outputTrack.enabled = next;
+    }
+    rawStreamRef.current?.getAudioTracks?.().forEach((t) => {
+      t.enabled = next;
+    });
+    socket.emit("call.media-state", { conversationId, micOn: next });
+  };
+
+  const toggleNoiseSuppression = async () => {
+    const next = !noiseSuppression;
+    setNoiseSuppression(next);
+    await audioPipelineRef.current?.setNoiseSuppression?.(next);
+    socket.emit("call.media-state", {
+      conversationId,
+      noiseSuppression: next,
+    });
+  };
+
+  const toggleCamera = async () => {
+    setCallError("");
+    const next = !camOn;
+    const outbound = outboundStreamRef.current;
+    const existingVideo = outbound?.getVideoTracks?.()[0];
+
+    if (next && !existingVideo) {
+      // Xin quyền bật Camera trực tiếp ngay trong cuộc gọi thoại
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          audio: false,
+        });
+        const newTrack = camStream.getVideoTracks()[0];
+        if (newTrack && outbound) {
+          outbound.addTrack(newTrack);
+          rawStreamRef.current?.addTrack?.(newTrack);
+          for (const [targetId, pc] of peersRef.current.entries()) {
+            const sender = pc
+              .getSenders()
+              .find((s) => s.track?.kind === "video");
+            if (sender) {
+              await sender.replaceTrack(newTrack);
+            } else {
+              pc.addTrack(newTrack, outbound);
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              socket.emit("call.signal", {
+                conversationId,
+                targetUserId: targetId,
+                data: { sdp: pc.localDescription },
+              });
+            }
+          }
+        }
+      } catch {
+        setCallError("Không thể bật Camera (thiếu quyền hoặc thiết bị).");
+        return;
+      }
+    } else if (existingVideo) {
+      existingVideo.enabled = next;
+    }
+
+    setCamOn(next);
+    socket.emit("call.media-state", { conversationId, camOn: next });
+  };
+
+  const addManualNote = (e) => {
+    e.preventDefault();
+    const trimmed = manualNote.trim();
+    if (!trimmed) return;
+    const time = new Date().toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    setTranscriptLines((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        speaker: user.displayName,
+        text: trimmed,
+        time,
+      },
+    ]);
+    socket.emit("call.transcript", {
+      conversationId,
+      speaker: user.displayName,
+      text: trimmed,
+      time,
+    });
+    setManualNote("");
+  };
+
+  const runAiCallSummary = async () => {
+    if (!isGroup || summarizing) return;
+    setSummarizing(true);
+    setCallError("");
+    try {
+      const names = participants.length
+        ? participants.map((p) => p.displayName)
+        : [user.displayName];
+      const res = await api.post(`/groups/${conversationId}/ai/call-summary`, {
+        durationSeconds: secondsRef.current,
+        participants: names,
+        transcriptLines: transcriptLines.map(({ speaker, text, time }) => ({
+          speaker,
+          text,
+          time,
+        })),
+      });
+      setSummaryDone("Đã tạo biên bản tóm tắt AI và gửi vào khung chat nhóm!");
+      onSummaryPosted?.(res);
+    } catch (err) {
+      setCallError(err.message || "Không thể tóm tắt cuộc gọi");
+    } finally {
+      setSummarizing(false);
+    }
+  };
+
+  const handleEndCall = async () => {
+    socket.emit("call.leave", { conversationId });
+    cleanupMedia();
+    onEnded?.();
+  };
+
+  const formatTimer = (sec) => {
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  };
+
+  const remotePeers = participants.filter(
+    (p) => String(p.userId) !== String(user._id),
+  );
+  const myTone = getAvatarTone(user._id || user.displayName);
+
+  // Thanh nổi thu nhỏ kiểu Zalo Call
+  if (minimized) {
+    return (
+      <div className="zcall-mini-pill" role="region" aria-label="Cuộc gọi đang diễn ra">
+        <span className="zcall-mini-dot" />
+        <div className="zcall-mini-info">
+          <b>{conversation.name}</b>
+          <small>
+            {formatTimer(seconds)} · {noiseSuppression ? "Khử ồn Bật" : "Khử ồn Tắt"}
+          </small>
+        </div>
+        <button
+          type="button"
+          className={`zcall-mini-btn ${!micOn ? "is-off" : ""}`}
+          title={micOn ? "Tắt Micro" : "Bật Micro"}
+          onClick={toggleMic}
+        >
+          {micOn ? <Mic size={15} /> : <MicOff size={15} />}
+        </button>
+        <button
+          type="button"
+          className="zcall-mini-btn"
+          title="Mở rộng màn hình cuộc gọi"
+          onClick={() => setMinimized(false)}
+        >
+          <Maximize2 size={15} />
+        </button>
+        <button
+          type="button"
+          className="zcall-mini-btn is-end"
+          title="Kết thúc cuộc gọi"
+          onClick={handleEndCall}
+        >
+          <PhoneOff size={15} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="zcall-overlay" role="dialog" aria-modal="true" aria-label="Màn hình cuộc gọi">
+      <div className={`zcall-shell ${isGroup && aiNotesOpen ? "has-ai-side" : ""}`}>
+        <div className="zcall-stage-col">
+          {/* Header cuộc gọi */}
+          <header className="zcall-topbar">
+            <div className="zcall-topbar-left">
+              <span className="zcall-live-badge">
+                <i />
+                {formatTimer(seconds)}
+              </span>
+              <div>
+                <h2>{conversation.name}</h2>
+                <small>
+                  {statusText}
+                  {isGroup ? ` · ${Math.max(1, participants.length)} người trong phòng` : ""}
+                </small>
+              </div>
+            </div>
+            <div className="zcall-topbar-right">
+              {noiseSuppression && (
+                <span className="zcall-ns-badge">
+                  <AudioLines size={13} />
+                  Khử tiếng ồn đang bật
+                </span>
+              )}
+              <button
+                type="button"
+                className="zcall-top-btn"
+                title="Thu nhỏ cuộc gọi"
+                onClick={() => setMinimized(true)}
+              >
+                <Minimize2 size={17} />
+              </button>
+            </div>
+          </header>
+
+          {callError && <div className="zcall-error-strip">{callError}</div>}
+
+          {/* Lưới Video / Avatar thành viên */}
+          <div
+            className={`zcall-grid count-${Math.min(4, Math.max(1, remotePeers.length + 1))}`}
+          >
+            {/* Ô bản thân */}
+            <div
+              className={`zcall-tile is-self ${camOn ? "has-video" : ""} ${
+                micOn && voiceLevel > 14 ? "is-speaking" : ""
+              }`}
+            >
+              {camOn ? (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="zcall-tile-video is-mirrored"
+                />
+              ) : (
+                <div className="zcall-tile-avatar-wrap">
+                  <span
+                    className="zcall-tile-avatar"
+                    style={{
+                      background: myTone.bg,
+                      color: myTone.fg,
+                      boxShadow:
+                        micOn && voiceLevel > 14
+                          ? `0 0 0 ${Math.min(14, 4 + voiceLevel / 8)}px rgba(56, 189, 248, 0.35)`
+                          : undefined,
+                    }}
+                  >
+                    {getInitials(user.displayName)}
+                    {user.avatarKey && (
+                      <ProtectedImage
+                        path={`/users/${user._id}/avatar?v=${user.avatarKey}`}
+                        token={token}
+                        alt={user.displayName}
+                      />
+                    )}
+                  </span>
+                </div>
+              )}
+              <div className="zcall-tile-footer">
+                <span className="zcall-tile-name">{user.displayName} (Bạn)</span>
+                <span className="zcall-tile-badges">
+                  {noiseSuppression && <AudioLines size={12} />}
+                  {micOn ? <Mic size={13} /> : <MicOff size={13} className="is-off" />}
+                </span>
+              </div>
+            </div>
+
+            {/* Ô đối phương đang chờ nếu 1-1 chưa ai bắt máy */}
+            {remotePeers.length === 0 && (
+              <div className="zcall-tile is-waiting">
+                <div className="zcall-tile-avatar-wrap">
+                  <span className="zcall-tile-avatar zcall-ring-pulse">
+                    {isGroup ? (
+                      <UsersRound size={34} />
+                    ) : (
+                      getInitials(conversation.name)
+                    )}
+                  </span>
+                </div>
+                <p className="zcall-waiting-text">
+                  {isGroup
+                    ? "Đang chờ các thành viên nhóm tham gia…"
+                    : `Đang gọi cho ${conversation.name}…`}
+                </p>
+              </div>
+            )}
+
+            {/* Các thành viên từ xa đã tham gia */}
+            {remotePeers.map((p) => (
+              <RemoteTile
+                key={p.userId}
+                participant={p}
+                stream={remoteStreams[String(p.userId)]}
+                token={token}
+              />
+            ))}
+          </div>
+
+          {/* Thanh điều khiển đáy kiểu Zalo Call */}
+          <div className="zcall-controls">
+            <button
+              type="button"
+              className={`zcall-ctrl-btn ${!micOn ? "is-muted" : ""}`}
+              onClick={toggleMic}
+            >
+              <span>{micOn ? <Mic size={22} /> : <MicOff size={22} />}</span>
+              <small>{micOn ? "Tắt mic" : "Bật mic"}</small>
+            </button>
+
+            <button
+              type="button"
+              className={`zcall-ctrl-btn ${!camOn ? "is-muted" : "is-on-blue"}`}
+              onClick={toggleCamera}
+            >
+              <span>{camOn ? <Video size={22} /> : <VideoOff size={22} />}</span>
+              <small>{camOn ? "Tắt cam" : "Bật cam"}</small>
+            </button>
+
+            <button
+              type="button"
+              className={`zcall-ctrl-btn ${noiseSuppression ? "is-on-teal" : ""}`}
+              onClick={toggleNoiseSuppression}
+            >
+              <span>
+                <AudioLines size={22} />
+              </span>
+              <small>{noiseSuppression ? "Khử ồn: Bật" : "Khử ồn: Tắt"}</small>
+            </button>
+
+            {isGroup && (
+              <button
+                type="button"
+                className={`zcall-ctrl-btn ${aiNotesOpen ? "is-on-ai" : ""}`}
+                onClick={() => setAiNotesOpen((v) => !v)}
+              >
+                <span>
+                  <Sparkles size={22} />
+                </span>
+                <small>AI Tóm tắt</small>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="zcall-ctrl-btn is-end"
+              onClick={handleEndCall}
+            >
+              <span>
+                <PhoneOff size={22} />
+              </span>
+              <small>Kết thúc</small>
+            </button>
+          </div>
+        </div>
+
+        {/* Panel AI Ghi chép & Tóm tắt Cuộc gọi Nhóm */}
+        {isGroup && aiNotesOpen && (
+          <aside className="zcall-ai-side">
+            <div className="zcall-ai-head">
+              <div>
+                <h3>
+                  <Sparkles size={16} />
+                  AI Tóm tắt cuộc gọi nhóm
+                </h3>
+                <small>Ghi nhận lời thoại &amp; tổng hợp biên bản tự động</small>
+              </div>
+            </div>
+
+            <div className="zcall-ai-rec-bar">
+              {speechSupported ? (
+                <button
+                  type="button"
+                  className={`zcall-speech-btn ${speechActive ? "is-recording" : ""}`}
+                  onClick={() => setSpeechActive((v) => !v)}
+                >
+                  <Radio size={14} />
+                  {speechActive
+                    ? "Đang nghe & ghi lời thoại (Tiếng Việt)…"
+                    : "Bật ghi lời thoại tự động"}
+                </button>
+              ) : (
+                <small className="zcall-speech-note">
+                  Trình duyệt chưa hỗ trợ nhận diện giọng nói tự động — bạn có
+                  thể nhập nhanh ý chính bên dưới để AI tổng hợp.
+                </small>
+              )}
+            </div>
+
+            <div className="zcall-transcript-list">
+              {transcriptLines.length === 0 ? (
+                <div className="zcall-transcript-empty">
+                  <Sparkles size={22} />
+                  <p>
+                    Bật <b>Ghi lời thoại tự động</b> hoặc gõ ghi chú trao đổi
+                    bên dưới, sau đó bấm <b>Tạo tóm tắt AI</b> để gửi biên bản
+                    vào khung chat nhóm.
+                  </p>
+                </div>
+              ) : (
+                transcriptLines.map((line) => (
+                  <div key={line.id} className="zcall-transcript-item">
+                    <div className="zcall-transcript-meta">
+                      <b>{line.speaker}</b>
+                      <time>{line.time}</time>
+                    </div>
+                    <p>{line.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form className="zcall-note-form" onSubmit={addManualNote}>
+              <input
+                value={manualNote}
+                onChange={(e) => setManualNote(e.target.value)}
+                placeholder="Ghi chú nhanh nội dung đang bàn…"
+                maxLength={400}
+              />
+              <button
+                type="submit"
+                disabled={!manualNote.trim()}
+                aria-label="Thêm ghi chú"
+              >
+                <Send size={14} />
+              </button>
+            </form>
+
+            {summaryDone && (
+              <div className="zcall-summary-ok">
+                <CheckCircle2 size={14} />
+                <span>{summaryDone}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="primary zcall-summarize-btn"
+              disabled={summarizing}
+              onClick={runAiCallSummary}
+            >
+              {summarizing ? (
+                <>
+                  <LoaderCircle size={15} className="spin" />
+                  AI đang tổng hợp biên bản…
+                </>
+              ) : (
+                <>
+                  <Sparkles size={15} />
+                  Tóm tắt cuộc gọi &amp; gửi vào nhóm
+                </>
+              )}
+            </button>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

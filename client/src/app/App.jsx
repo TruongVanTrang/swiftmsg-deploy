@@ -1,13 +1,4 @@
-import ConversationList from "../features/conversations/ConversationList";
-import AuthPage from "../features/auth/AuthPage";
-import FriendsDialog from "../features/friends/FriendsDialog";
-import CreateGroupDialog from "../features/groups/CreateGroupDialog";
-import MessageSearchDialog from "../features/messages/MessageSearchDialog";
-import { highlightVietnamese } from "../features/messages/highlightVietnamese";
-import GroupAiPanel from "../features/ai/GroupAiPanel";
-import { useEffect, useState, useRef, useCallback } from "react";
-import { api, setAccessToken, refreshSession } from "../shared/api";
-import ProfilePage from "../features/users/ProfilePage";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   MessageCircle,
   UserPlus,
@@ -15,10 +6,6 @@ import {
   UserRound,
   UsersRound,
   Search,
-  Send,
-  Paperclip,
-  FileText,
-  Image as ImageIcon,
   PanelRightClose,
   PanelRightOpen,
   Pin,
@@ -26,117 +13,44 @@ import {
   ChevronUp,
   ChevronDown,
   X as CloseIcon,
+  WifiOff,
+  ArrowDown,
+  Download,
+  Upload,
+  Check,
+  ShieldAlert,
+  FileText,
+  Phone,
+  Video,
+  PhoneIncoming,
+  PhoneOff,
 } from "lucide-react";
+import ConversationList from "../features/conversations/ConversationList";
+import ConversationInfoDrawer from "../features/conversations/ConversationInfoDrawer";
+import AuthPage from "../features/auth/AuthPage";
+import FriendsDialog from "../features/friends/FriendsDialog";
+import CreateGroupDialog from "../features/groups/CreateGroupDialog";
+import MessageSearchDialog from "../features/messages/MessageSearchDialog";
+import MessageBubble from "../features/messages/MessageBubble";
+import Composer from "../features/messages/Composer";
+import GroupAiPanel from "../features/ai/GroupAiPanel";
+import ProfilePage from "../features/users/ProfilePage";
+import CallPermissionModal from "../features/calls/CallPermissionModal";
+import CallModal from "../features/calls/CallModal";
+import { startIncomingRingtone } from "../features/calls/callAudio";
+import { api, setAccessToken, refreshSession } from "../shared/api";
 import { socket } from "../shared/socket";
-function ProtectedImage({ path, token, onOpen }) {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    let cancelled = false,
-      objectUrl;
-    fetch((api.defaults.baseURL || "/api") + path, {
-      headers: { Authorization: "Bearer " + token },
-    })
-      .then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((blob) => {
-        objectUrl = URL.createObjectURL(blob);
-        if (!cancelled) setUrl(objectUrl);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [path, token]);
-  return url ? (
-    <img
-      className="protected-image"
-      src={url}
-      alt="Ảnh được chia sẻ"
-      onClick={() => onOpen?.(url)}
-    />
-  ) : null;
-}
-function formatFileSize(bytes) {
-  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-function MessageImages({ messageId, token, onOpen }) {
-  const [files, setFiles] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get("/messages/" + messageId + "/attachments")
-      .then((rows) => {
-        if (!cancelled) setFiles(rows);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [messageId]);
+import { ProtectedImage } from "../shared/ProtectedImage";
+import SwiftMsgLogo, { SwiftMsgMark } from "../shared/SwiftMsgLogo";
+import ToastStack from "../shared/ToastStack";
+import { pushToast } from "../shared/toastBus";
+import {
+  clearProtectedImageCache,
+  formatDateDivider,
+  getAvatarTone,
+  getInitials,
+} from "../shared/mediaUtils";
 
-  const openAttachment = async (f) => {
-    try {
-      const response = await fetch(
-        (api.defaults.baseURL || "/api") + "/attachments/" + f._id + "/content",
-        { headers: { Authorization: "Bearer " + token } },
-      );
-      if (!response.ok) return;
-      const rawBlob = await response.blob();
-      const typedBlob = new Blob([rawBlob], {
-        type: f.mimeType || rawBlob.type || "application/octet-stream",
-      });
-      const url = URL.createObjectURL(typedBlob);
-      const inlineSupported =
-        f.mimeType === "application/pdf" ||
-        f.mimeType?.startsWith("text/") ||
-        f.mimeType === "application/json" ||
-        f.mimeType?.startsWith("audio/") ||
-        f.mimeType?.startsWith("video/");
-      if (inlineSupported) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = f.originalName || "file";
-        link.click();
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn mở tệp
-    }
-  };
-
-  return files.map((f) =>
-    ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
-      f.mimeType,
-    ) ? (
-      <ProtectedImage
-        key={f._id}
-        path={"/attachments/" + f._id + "/content"}
-        token={token}
-        onOpen={onOpen}
-      />
-    ) : (
-      <button
-        type="button"
-        key={f._id}
-        className="attachment-file-card"
-        title={`Nhấn để mở ${f.originalName}`}
-        onClick={() => openAttachment(f)}
-      >
-        <span className="attachment-file-icon">
-          <FileText size={18} />
-        </span>
-        <span className="attachment-file-info">
-          <b>{f.originalName}</b>
-          <small>{formatFileSize(f.sizeBytes)}</small>
-        </span>
-      </button>
-    ),
-  );
-}
 export default function App() {
   const feedRef = useRef(null);
   const shouldScrollBottomRef = useRef(false);
@@ -144,92 +58,135 @@ export default function App() {
   const currentPage = useRef("chat");
   const listRequest = useRef(0);
   const activeSnapshot = useRef(null);
+  const currentUserId = useRef(null);
+  const highlightTimerRef = useRef(null);
+  const typingExpireTimers = useRef(new Map());
+
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState("chat");
+  const [socketConnected, setSocketConnected] = useState(true);
+  const setNotice = useCallback((msg) => {
+    if (msg) pushToast(msg, "success");
+  }, []);
+  const setError = useCallback((msg) => {
+    if (msg) pushToast(msg, "error", 4200);
+  }, []);
+
+  const [items, setItems] = useState([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
+  const [active, setActive] = useState(null);
   const [conversationLoading, setConversationLoading] = useState(false);
-  const currentUserId = useRef(null);
+
+  const [messages, setMessages] = useState([]);
+  const [pendingMessages, setPendingMessages] = useState([]);
+  const [pins, setPins] = useState([]);
+  const [pinsExpanded, setPinsExpanded] = useState(false);
+  const [requests, setRequests] = useState([]);
+  const [conversationFiles, setConversationFiles] = useState([]);
+  const [conversationLinks, setConversationLinks] = useState([]);
+  const [friendships, setFriendships] = useState([]);
+
+  const [strangersTab, setStrangersTab] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState(null);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [uploadState, setUploadState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [callPreflight, setCallPreflight] = useState(null);
+  const [activeCall, setActiveCall] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [ongoingCallsByConv, setOngoingCallsByConv] = useState({});
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+
+  const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
+  const [typingByConversation, setTypingByConversation] = useState({});
+
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [incomingFriendCount, setIncomingFriendCount] = useState(0);
-  const [recallTarget, setRecallTarget] = useState(null);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState(null);
-  const [uploadState, setUploadState] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
-  const highlightTimerRef = useRef(null);
-  const imageInputRef = useRef(null);
+  const [recallTarget, setRecallTarget] = useState(null);
   const [infoOpen, setInfoOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [textDialog, setTextDialog] = useState(null);
-  const askText = (title, initial, submit) =>
-    setTextDialog({ title, value: initial, submit });
-  const [notice, setNotice] = useState("");
-  const [groupFiles, setGroupFiles] = useState([]);
-
-  const [unreadOnly, setUnreadOnly] = useState(false);
   const [imagePreview, setImagePreview] = useState(null);
-  const [dialog, D] = useState(null),
-    [choices, C] = useState([]),
-    [searchTerm, ST] = useState("");
-  const [user, U] = useState(null),
-    [token, T] = useState(null),
-    [loading, L] = useState(true),
-    [error, E] = useState(""),
-    [page, P] = useState("chat"),
-    [items, I] = useState([]),
-    [active, A] = useState(null),
-    [messages, M] = useState([]),
-    [tab, B] = useState(false),
-    [text, X] = useState(""),
-    [query, Q] = useState(""),
-    [reply, Y] = useState(null),
-    [pins, K] = useState([]),
-    [requests, J] = useState([]),
-    [busy, S] = useState(false);
+  const [textDialog, setTextDialog] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [choices, setChoices] = useState([]);
+  const [dialogFilter, setDialogFilter] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+
   const isOwner = active?.members?.some(
     (m) => m.userId?._id === user?._id && m.role === "owner",
   );
+  const isDeputy = active?.members?.some(
+    (m) => m.userId?._id === user?._id && m.role === "deputy",
+  );
+
+  const askText = (title, initial, submit) =>
+    setTextDialog({ title, value: initial, submit });
+
   const choose = (title, rows, action) => {
-    C(rows);
-    D({ title, action });
+    setChoices(rows);
+    setDialogFilter("");
+    setSearchTerm("");
+    setDialog({ title, action });
   };
+
+  const attempt = useCallback(
+    async (fn) => {
+      try {
+        return await fn();
+      } catch (e) {
+        setError(e.message);
+      }
+    },
+    [setError],
+  );
+
   const findPeople = () =>
     choose("Chọn người dùng", [], async (p) => {
       await api.post(`/conversations/${active._id}/join-requests`, {
         candidateId: p._id,
       });
-      if (isOwner)
-        J(await api.get(`/conversations/${active._id}/join-requests`));
+      if (isOwner || isDeputy) {
+        setRequests(await api.get(`/conversations/${active._id}/join-requests`));
+      }
       setNotice("Đã gửi đề xuất thêm thành viên");
     });
-  const attempt = async (fn) => {
-    E("");
-    try {
-      return await fn();
-    } catch (e) {
-      E(e.message);
-    }
-  };
+
   const signed = useCallback((data) => {
     if (currentUserId.current !== data.user._id) {
-      A(null);
+      clearProtectedImageCache();
+      setActive(null);
       selectedConversation.current = null;
       activeSnapshot.current = null;
       setListLoading(true);
       setListError("");
-      M([]);
-      I([]);
-      B(false);
-      P("chat");
+      setMessages([]);
+      setPendingMessages([]);
+      setItems([]);
+      setStrangersTab(false);
+      setPage("chat");
       currentPage.current = "chat";
       setFriendsOpen(false);
-      setNotice("");
     }
     currentUserId.current = data.user._id;
-    U(data.user);
-    T(data.accessToken);
+    setUser(data.user);
+    setToken(data.accessToken);
     setAccessToken(data.accessToken);
   }, []);
+
   const refresh = useCallback(async () => {
     const request = ++listRequest.current;
     const principal = currentUserId.current;
@@ -239,55 +196,97 @@ export default function App() {
         request === listRequest.current &&
         principal === currentUserId.current
       ) {
-        I(list);
+        setItems(list);
         setListError("");
         setListLoading(false);
         const snapshot = activeSnapshot.current;
         if (snapshot) {
           const updated = list.find((c) => c._id === snapshot._id);
           if (updated) {
-            if (updated.stranger !== snapshot.stranger) B(updated.stranger);
+            if (updated.stranger !== snapshot.stranger) {
+              setStrangersTab(updated.stranger);
+            }
             activeSnapshot.current = updated;
-            A(updated);
+            setActive(updated);
           } else {
             selectedConversation.current = null;
             activeSnapshot.current = null;
-            A(null);
-            M([]);
+            setActive(null);
+            setMessages([]);
           }
         }
       }
       return list;
-    } catch (error) {
+    } catch (err) {
       if (
         request === listRequest.current &&
         principal === currentUserId.current
       ) {
-        setListError(error.message);
+        setListError(err.message);
         setListLoading(false);
       }
-      throw error;
+      throw err;
     }
   }, []);
-  const history = async (id) => {
-    const [rows, pins] = await Promise.all([
+
+  const loadSideAssets = useCallback(async (conv) => {
+    if (!conv?._id) return;
+    const canReview = conv.members?.some(
+      (m) =>
+        m.userId?._id === currentUserId.current &&
+        ["owner", "deputy"].includes(m.role),
+    );
+    const [files, links, joinReqs] = await Promise.all([
+      api.get(`/conversations/${conv._id}/attachments`).catch(() => []),
+      api.get(`/conversations/${conv._id}/links`).catch(() => []),
+      canReview
+        ? api.get(`/conversations/${conv._id}/join-requests`).catch(() => [])
+        : [],
+    ]);
+    if (selectedConversation.current === conv._id) {
+      setConversationFiles(files);
+      setConversationLinks(links);
+      setRequests(joinReqs);
+    }
+  }, []);
+
+  const history = useCallback(async (id) => {
+    const [rows, pinRows] = await Promise.all([
       api.get("/conversations/" + id + "/messages"),
       api.get("/conversations/" + id + "/pins"),
     ]);
     if (selectedConversation.current !== id) return;
-    M(rows);
-    K(pins);
-    if (!document.hidden && currentPage.current === "chat")
+    setMessages(rows);
+    setPins(pinRows);
+    if (!document.hidden && currentPage.current === "chat") {
       await api.put("/conversations/" + id + "/read-position", {
         lastReadSeq: rows.at(-1)?.seq || 0,
       });
-  };
+    }
+  }, []);
+
+  const refreshFriendships = useCallback(async () => {
+    const uid = currentUserId.current;
+    if (!uid) return;
+    try {
+      const rows = await api.get("/friendships");
+      setFriendships(rows);
+      const count = rows.filter(
+        (f) => f.status === "pending" && String(f.requestedBy) !== String(uid),
+      ).length;
+      setIncomingFriendCount(count);
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  }, []);
+
   useEffect(() => {
     refreshSession()
       .then(signed)
       .catch(() => {})
-      .finally(() => L(false));
+      .finally(() => setLoading(false));
   }, [signed]);
+
   useEffect(() => {
     if (!token) return;
     refresh().catch(() => {});
@@ -298,8 +297,8 @@ export default function App() {
         refreshSession()
           .then(signed)
           .catch(() => {
-            U(null);
-            T(null);
+            setUser(null);
+            setToken(null);
             setAccessToken(null);
           }),
       12 * 60 * 1000,
@@ -309,6 +308,33 @@ export default function App() {
       socket.disconnect();
     };
   }, [token, signed, refresh]);
+
+  useEffect(() => {
+    const uid = user?._id;
+    if (!uid) {
+      currentUserId.current = null;
+      return;
+    }
+    currentUserId.current = uid;
+    let cancelled = false;
+    api
+      .get("/friendships")
+      .then((rows) => {
+        if (cancelled) return;
+        setFriendships(rows);
+        setIncomingFriendCount(
+          rows.filter(
+            (f) =>
+              f.status === "pending" && String(f.requestedBy) !== String(uid),
+          ).length,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?._id]);
+
   useEffect(() => {
     if (!user) {
       currentUserId.current = null;
@@ -316,59 +342,162 @@ export default function App() {
     }
     const reload = (message) =>
       attempt(async () => {
-        await refresh();
-        if (active && page === "chat" && !document.hidden)
+        const list = await refresh();
+        if (active && page === "chat" && !document.hidden) {
           await history(active._id);
+          if (message && String(message.conversationId) === String(active._id)) {
+            if (message.type === "attachment" || /https?:\/\//i.test(message.content || "")) {
+              loadSideAssets(active);
+            }
+          }
+        }
+        const convMeta = list?.find(
+          (c) => String(c._id) === String(message?.conversationId),
+        );
         if (
           message &&
-          String(message.senderId) !== user._id &&
+          String(message.senderId?._id || message.senderId) !== user._id &&
+          !convMeta?.muted &&
           user.settings?.notificationsEnabled &&
           (document.hidden ||
             page !== "chat" ||
-            message.conversationId !== active?._id)
+            String(message.conversationId) !== String(active?._id))
         ) {
-          setNotice(message.content || "Bạn có tin nhắn mới");
+          const title = convMeta?.name || "Tin nhắn mới";
+          const previewText =
+            message.type === "attachment"
+              ? `Đã gửi tệp: ${message.content}`
+              : message.content || "Bạn có tin nhắn mới";
+          setNotice(`${title}: ${previewText}`);
           if (
             document.hidden &&
             "Notification" in window &&
             Notification.permission === "granted"
-          )
-            new Notification("Tin nhắn mới", {
-              body: message.content || "Bạn có tin nhắn mới",
-            });
+          ) {
+            new Notification(title, { body: previewText });
+          }
         }
       });
-    const refreshList = () => refresh().catch((e) => E(e.message));
+
+    const refreshList = () => refresh().catch((e) => setError(e.message));
     const connected = () => {
+      setSocketConnected(true);
       if (active) socket.emit("conversation.join", active._id);
       reload();
     };
+    const disconnected = () => setSocketConnected(false);
+
     const onFriendshipUpdated = () => {
       refreshList();
-      if (!currentUserId.current) return;
-      api
-        .get("/friendships")
-        .then((rows) => {
-          setIncomingFriendCount(
-            rows.filter(
-              (f) =>
-                f.status === "pending" &&
-                String(f.requestedBy) !== String(currentUserId.current),
-            ).length,
-          );
-        })
-        .catch(() => {});
+      refreshFriendships();
     };
+
+    const onPresenceSnapshot = ({ onlineUserIds: ids = [] } = {}) => {
+      setOnlineUserIds(new Set(ids.map(String)));
+    };
+    const onPresenceUpdate = ({ userId: uid, online } = {}) => {
+      if (!uid) return;
+      setOnlineUserIds((prev) => {
+        const next = new Set(prev);
+        if (online) next.add(String(uid));
+        else next.delete(String(uid));
+        return next;
+      });
+    };
+
+    const onTypingUpdate = ({ conversationId, userId: uid, typing } = {}) => {
+      if (!conversationId || !uid || String(uid) === String(user._id)) return;
+      const cid = String(conversationId);
+      const uKey = String(uid);
+      const timerKey = `${cid}:${uKey}`;
+      if (typingExpireTimers.current.has(timerKey)) {
+        clearTimeout(typingExpireTimers.current.get(timerKey));
+        typingExpireTimers.current.delete(timerKey);
+      }
+      setTypingByConversation((prev) => {
+        const current = new Set(prev[cid] || []);
+        if (typing) current.add(uKey);
+        else current.delete(uKey);
+        return { ...prev, [cid]: current };
+      });
+      if (typing) {
+        const t = setTimeout(() => {
+          setTypingByConversation((prev) => {
+            const current = new Set(prev[cid] || []);
+            current.delete(uKey);
+            return { ...prev, [cid]: current };
+          });
+          typingExpireTimers.current.delete(timerKey);
+        }, 5000);
+        typingExpireTimers.current.set(timerKey, t);
+      }
+    };
+
+    const onGroupRequest = ({ conversationId } = {}) => {
+      refreshList();
+      if (active && String(active._id) === String(conversationId)) {
+        loadSideAssets(active);
+      }
+      setNotice("Có đề xuất thành viên mới trong nhóm");
+    };
+
+    const onGroupMemberAdded = ({ conversationId } = {}) => {
+      refreshList();
+      if (active && String(active._id) === String(conversationId)) {
+        loadSideAssets(active);
+      }
+    };
+
+    const onCallIncoming = (payload) => {
+      if (!payload?.conversationId) return;
+      setOngoingCallsByConv((prev) => ({
+        ...prev,
+        [String(payload.conversationId)]: payload,
+      }));
+      if (!activeCall && !callPreflight) {
+        setIncomingCall(payload);
+      }
+    };
+    const onCallStateGlobal = (payload) => {
+      if (!payload?.conversationId) return;
+      setOngoingCallsByConv((prev) => ({
+        ...prev,
+        [String(payload.conversationId)]: payload,
+      }));
+    };
+    const onCallEndedGlobal = ({ conversationId: cid } = {}) => {
+      if (!cid) return;
+      const key = String(cid);
+      setOngoingCallsByConv((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setIncomingCall((prev) =>
+        prev && String(prev.conversationId) === key ? null : prev,
+      );
+    };
+
     socket.on("message.created", reload);
     socket.on("message.updated", reload);
     socket.on("friendship.updated", onFriendshipUpdated);
     socket.on("conversation.updated", refreshList);
     socket.on("conversation.read", refreshList);
+    socket.on("presence.snapshot", onPresenceSnapshot);
+    socket.on("presence.update", onPresenceUpdate);
+    socket.on("typing.update", onTypingUpdate);
+    socket.on("group.member-requested", onGroupRequest);
+    socket.on("group.member-added", onGroupMemberAdded);
+    socket.on("call.incoming", onCallIncoming);
+    socket.on("call.state", onCallStateGlobal);
+    socket.on("call.ended", onCallEndedGlobal);
     socket.on("connect", connected);
+    socket.on("disconnect", disconnected);
+
     const visible = () => {
       if (!document.hidden && page === "chat") {
         reload();
-        onFriendshipUpdated();
+        refreshFriendships();
       }
     };
     document.addEventListener("visibilitychange", visible);
@@ -379,45 +508,28 @@ export default function App() {
       socket.off("friendship.updated", onFriendshipUpdated);
       socket.off("conversation.updated", refreshList);
       socket.off("conversation.read", refreshList);
+      socket.off("presence.snapshot", onPresenceSnapshot);
+      socket.off("presence.update", onPresenceUpdate);
+      socket.off("typing.update", onTypingUpdate);
+      socket.off("group.member-requested", onGroupRequest);
+      socket.off("group.member-added", onGroupMemberAdded);
+      socket.off("call.incoming", onCallIncoming);
+      socket.off("call.state", onCallStateGlobal);
+      socket.off("call.ended", onCallEndedGlobal);
       socket.off("connect", connected);
+      socket.off("disconnect", disconnected);
     };
-  }, [active, user, page, refresh]);
-  const refreshFriendRequests = useCallback(async () => {
-    const uid = currentUserId.current;
-    if (!uid) return;
-    try {
-      const rows = await api.get("/friendships");
-      const count = rows.filter(
-        (f) => f.status === "pending" && String(f.requestedBy) !== String(uid),
-      ).length;
-      setIncomingFriendCount(count);
-    } catch {
-      // Bỏ qua lỗi mạng tạm thời khi cập nhật badge
-    }
-  }, []);
+  }, [active, user, page, activeCall, callPreflight, refresh, history, refreshFriendships, loadSideAssets, attempt, setError, setNotice]);
+
+  // Phát nhạc chuông nhẹ khi có cuộc gọi đến
   useEffect(() => {
-    if (!user?._id) return;
-    currentUserId.current = user._id;
-    let cancelled = false;
-    api
-      .get("/friendships")
-      .then((rows) => {
-        if (cancelled) return;
-        setIncomingFriendCount(
-          rows.filter(
-            (f) =>
-              f.status === "pending" &&
-              String(f.requestedBy) !== String(user._id),
-          ).length,
-        );
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [user?._id]);
+    if (!incomingCall) return;
+    const stopRing = startIncomingRingtone();
+    return () => stopRing();
+  }, [incomingCall]);
+
   useEffect(() => {
-    if (!shouldScrollBottomRef.current || !messages.length) return;
+    if (!shouldScrollBottomRef.current || (!messages.length && !pendingMessages.length)) return;
     shouldScrollBottomRef.current = false;
     const scrollToBottom = () => {
       if (feedRef.current) {
@@ -425,12 +537,29 @@ export default function App() {
       }
     };
     requestAnimationFrame(scrollToBottom);
-    const timer = setTimeout(scrollToBottom, 180);
+    const timer = setTimeout(scrollToBottom, 160);
     return () => clearTimeout(timer);
-  }, [messages]);
+  }, [messages, pendingMessages]);
+
+  const scrollFeedToBottom = () => {
+    if (feedRef.current) {
+      feedRef.current.scrollTo({
+        top: feedRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  };
+
+  const handleFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(dist > 220);
+  };
+
   const goToMessage = async (id) => {
     const message = await api.get("/messages/" + id);
-    M(
+    setMessages(
       await api.get("/conversations/" + message.conversationId + "/messages", {
         params: { around: message.seq },
       }),
@@ -447,6 +576,7 @@ export default function App() {
       setHighlightedId((current) => (current === id ? null : current));
     }, 2400);
   };
+
   const stepChatSearch = async (delta) => {
     if (!chatSearch?.results?.length) return;
     const total = chatSearch.results.length;
@@ -455,6 +585,7 @@ export default function App() {
     setChatSearch((prev) => (prev ? { ...prev, index: nextIndex } : prev));
     await goToMessage(target._id);
   };
+
   const submitHeaderSearch = async (e) => {
     e.preventDefault();
     if (!active || !chatSearch) return;
@@ -477,6 +608,7 @@ export default function App() {
       await goToMessage(rows[nextIndex]._id);
     }
   };
+
   const select = async (c) => {
     selectedConversation.current = c._id;
     activeSnapshot.current = c;
@@ -484,83 +616,192 @@ export default function App() {
     setChatSearch(null);
     setSearchOpen(false);
     setUploadState(null);
+    setPendingFile(null);
     setAiPanelOpen(false);
-    A(c);
-    Y(null);
-    M([]);
-    K([]);
-    J([]);
-    setGroupFiles([]);
+    setPinsExpanded(false);
+    setShowScrollBottom(false);
+    setActive(c);
+    setReply(null);
+    setMessages([]);
+    setPendingMessages([]);
+    setPins([]);
+    setRequests([]);
+    setConversationFiles([]);
+    setConversationLinks([]);
     setConversationLoading(true);
     try {
       await history(c._id);
       if (selectedConversation.current !== c._id) return;
       socket.emit("conversation.join", c._id);
-      const owner = c.members?.some(
-        (m) => m.userId?._id === user._id && m.role === "owner",
-      );
-      const [files, requests] = await Promise.all([
-        c.type === "group"
-          ? api.get("/conversations/" + c._id + "/attachments")
-          : [],
-        owner ? api.get("/conversations/" + c._id + "/join-requests") : [],
-      ]);
-      if (selectedConversation.current === c._id) {
-        setGroupFiles(files);
-        J(requests);
-      }
+      await loadSideAssets(c);
       await refresh();
     } finally {
-      if (selectedConversation.current === c._id) setConversationLoading(false);
+      if (selectedConversation.current === c._id) {
+        setConversationLoading(false);
+      }
     }
   };
+
   const openChat = async (id) => {
     const conversation = await api.post("/conversations", {
       type: "direct",
       userId: id,
     });
     const target = await api.get("/conversations/" + conversation._id);
-    P("chat");
+    setPage("chat");
     currentPage.current = "chat";
-    Q("");
+    setQuery("");
     setUnreadOnly(false);
-    B(target.stranger);
+    setStrangersTab(target.stranger);
     await select(target);
   };
+
   const navigate = (p) =>
     attempt(async () => {
-      P(p);
+      setPage(p);
       currentPage.current = p;
-      Q("");
-      if (p === "profile") U(await api.get("/users/me"));
+      setQuery("");
+      if (p === "profile") setUser(await api.get("/users/me"));
       await refresh();
     });
-  const send = () =>
-    attempt(async () => {
-      if (!text.trim() || busy) return;
-      S(true);
-      try {
-        await api.post("/conversations/" + active._id + "/messages", {
-          content: text,
-          replyToId: reply?._id,
+
+  const dispatchTextMessage = async ({
+    content,
+    replyTo,
+    mentions = [],
+    clientMessageId = crypto.randomUUID(),
+    conversationId = active?._id,
+  }) => {
+    if (!content.trim() || !conversationId) return;
+    const tempId = "temp-" + clientMessageId;
+    const optimistic = {
+      _id: tempId,
+      conversationId,
+      senderId: {
+        _id: user._id,
+        displayName: user.displayName,
+        avatarKey: user.avatarKey,
+      },
+      type: "text",
+      content: content.trim(),
+      replyToId: replyTo || null,
+      clientMessageId,
+      mentions,
+      createdAt: new Date().toISOString(),
+      _optimisticStatus: "sending",
+    };
+
+    setPendingMessages((prev) => [
+      ...prev.filter((p) => p.clientMessageId !== clientMessageId),
+      optimistic,
+    ]);
+    shouldScrollBottomRef.current = true;
+
+    try {
+      await api.post("/conversations/" + conversationId + "/messages", {
+        content: content.trim(),
+        replyToId: replyTo?._id,
+        mentions,
+        clientMessageId,
+      });
+      setPendingMessages((prev) =>
+        prev.filter((p) => p.clientMessageId !== clientMessageId),
+      );
+      shouldScrollBottomRef.current = true;
+      await history(conversationId);
+      await refresh();
+      if (/https?:\/\//i.test(content)) {
+        loadSideAssets(activeSnapshot.current);
+      }
+    } catch (err) {
+      setPendingMessages((prev) =>
+        prev.map((p) =>
+          p.clientMessageId === clientMessageId
+            ? { ...p, _optimisticStatus: "failed" }
+            : p,
+        ),
+      );
+      setError(err.message || "Không thể gửi tin nhắn");
+    }
+  };
+
+  const sendText = (mentions = []) => {
+    if (!text.trim() || !active) return;
+    const outgoing = text;
+    const currentReply = reply;
+    setText("");
+    setReply(null);
+    dispatchTextMessage({
+      content: outgoing,
+      replyTo: currentReply,
+      mentions,
+    });
+  };
+
+  const sendQuickLike = () => {
+    if (!active) return;
+    dispatchTextMessage({ content: "👍", replyTo: null });
+  };
+
+  const askGroupAiInline = async ({ question, file }) => {
+    if (!active || active.type !== "group" || !active.aiEnabled) return;
+    const conversationId = active._id;
+    setAiThinking(true);
+    setError("");
+    try {
+      let attachmentId = null;
+      if (file) {
+        const form = new FormData();
+        form.append("file", file);
+        const attachment = await api.post(
+          "/attachments?conversationId=" + conversationId,
+          form,
+        );
+        await api.post("/conversations/" + conversationId + "/messages", {
+          attachmentId: attachment._id,
           clientMessageId: crypto.randomUUID(),
         });
-        X("");
-        Y(null);
-        await history(active._id);
-        await refresh();
-        requestAnimationFrame(() => {
-          if (feedRef.current)
-            feedRef.current.scrollTop = feedRef.current.scrollHeight;
-        });
-      } finally {
-        S(false);
+        attachmentId = attachment._id;
       }
+      await api.post(`/groups/${conversationId}/ai/chat`, {
+        question,
+        attachmentId,
+      });
+      shouldScrollBottomRef.current = true;
+      await history(conversationId);
+      await loadSideAssets(activeSnapshot.current);
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Không thể gọi SwiftMsg AI");
+    } finally {
+      setAiThinking(false);
+    }
+  };
+
+  const requestCallForConversation = (conv, callType, { isIncoming = false, callerName = "" } = {}) => {
+    if (!conv || activeCall) return;
+    setCallPreflight({
+      conversation: conv,
+      callType,
+      isIncoming,
+      callerName,
     });
+  };
+
+  const retryFailedMessage = (failedMsg) => {
+    dispatchTextMessage({
+      content: failedMsg.content,
+      replyTo: failedMsg.replyToId,
+      mentions: failedMsg.mentions || [],
+      clientMessageId: failedMsg.clientMessageId,
+      conversationId: failedMsg.conversationId,
+    });
+  };
+
   const uploadAttachment = async (file) => {
     if (!file || !active) return;
     const conversationId = active._id;
-    S(true);
+    setBusy(true);
     setUploadState({
       file,
       fileName: file.name,
@@ -594,6 +835,7 @@ export default function App() {
       setUploadState(null);
       shouldScrollBottomRef.current = true;
       await history(conversationId);
+      await loadSideAssets(activeSnapshot.current);
       await refresh();
     } catch (err) {
       setUploadState({
@@ -604,14 +846,10 @@ export default function App() {
         error: err.message || "Tải tệp thất bại",
       });
     } finally {
-      S(false);
+      setBusy(false);
     }
   };
-  const upload = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file) uploadAttachment(file);
-  };
+
   const download = (m) =>
     attempt(async () => {
       for (const file of await api.get("/messages/" + m._id + "/attachments")) {
@@ -628,16 +866,176 @@ export default function App() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     });
+
+  const handleReact = (message, emoji) =>
+    attempt(async () => {
+      const updated = await api.put(`/messages/${message._id}/reactions`, {
+        emoji,
+      });
+      setMessages((prev) =>
+        prev.map((m) =>
+          m._id === message._id ? { ...m, reactions: updated.reactions } : m,
+        ),
+      );
+    });
+
+  const handleTogglePinConv = (conv) =>
+    attempt(async () => {
+      const nextPinned = !conv.pinnedAt;
+      await api.patch(`/conversations/${conv._id}/preferences`, {
+        pinned: nextPinned,
+      });
+      await refresh();
+      setNotice(nextPinned ? "Đã ghim hội thoại lên đầu" : "Đã bỏ ghim hội thoại");
+    });
+
+  const handleToggleMuteConv = (conv) =>
+    attempt(async () => {
+      const nextMuted = !conv.muted;
+      await api.patch(`/conversations/${conv._id}/preferences`, {
+        muted: nextMuted,
+      });
+      await refresh();
+      setNotice(nextMuted ? "Đã tắt thông báo hội thoại" : "Đã bật thông báo hội thoại");
+    });
+
+  const handleMarkReadConv = (conv) =>
+    attempt(async () => {
+      await api.put(`/conversations/${conv._id}/read-position`, {
+        lastReadSeq: conv.nextSeq || 0,
+      });
+      await refresh();
+    });
+
+  const handleStrangerFriendAction = async (targetUserId) => {
+    await attempt(async () => {
+      const rel = friendships.find(
+        (f) =>
+          String(f.userLowId?._id || f.userLowId) === String(targetUserId) ||
+          String(f.userHighId?._id || f.userHighId) === String(targetUserId),
+      );
+      if (rel?.status === "pending" && String(rel.requestedBy) !== String(user._id)) {
+        await api.patch(`/friendships/${rel._id}`, { status: "accepted" });
+        setNotice("Đã chấp nhận lời mời kết bạn! Hội thoại đã chuyển sang Chat chính.");
+      } else if (!rel || ["rejected", "cancelled"].includes(rel.status)) {
+        await api.post("/friendships", { userId: targetUserId });
+        setNotice("Đã gửi lời mời kết bạn");
+      }
+      await refreshFriendships();
+      await refresh();
+    });
+  };
+
+  // Xác định quan hệ hiện tại với Người lạ trong khung chat
+  const strangerBannerState = useMemo(() => {
+    if (!active || active.type !== "direct" || !active.stranger || !active.otherUser?._id) {
+      return null;
+    }
+    const targetId = String(active.otherUser._id);
+    const rel = friendships.find(
+      (f) =>
+        String(f.userLowId?._id || f.userLowId) === targetId ||
+        String(f.userHighId?._id || f.userHighId) === targetId,
+    );
+    if (rel?.status === "pending") {
+      if (String(rel.requestedBy) === String(user?._id)) {
+        return { kind: "outgoing", label: "Đã gửi lời mời kết bạn · Đang chờ đồng ý" };
+      }
+      return {
+        kind: "incoming",
+        friendshipId: rel._id,
+        label: `${active.name} đã gửi lời mời kết bạn cho bạn`,
+      };
+    }
+    return {
+      kind: "none",
+      label: "Người này chưa có trong danh sách bạn bè của bạn",
+    };
+  }, [active, friendships, user?._id]);
+
+  // Ghép tin nhắn thật + tin nhắn optimistic của hội thoại đang mở
+  const combinedMessages = useMemo(() => {
+    if (!active) return [];
+    const activePending = pendingMessages.filter(
+      (p) => String(p.conversationId) === String(active._id),
+    );
+    return [...messages, ...activePending];
+  }, [active, messages, pendingMessages]);
+
+  // Danh sách tên thành viên nhóm để highlight @mention
+  const groupMentionNames = useMemo(() => {
+    if (!active || active.type !== "group") return [];
+    return (active.members || [])
+      .map((m) => m.userId?.displayName)
+      .filter(Boolean);
+  }, [active]);
+
+  // Danh sách người đang gõ trong hội thoại đang mở
+  const activeTypingNames = useMemo(() => {
+    if (!active) return [];
+    const set = typingByConversation[active._id];
+    if (!set || !set.size) return [];
+    return Array.from(set).map((uid) => {
+      const m = (active.members || []).find(
+        (x) => String(x.userId?._id) === String(uid),
+      );
+      return m?.userId?.displayName || "Ai đó";
+    });
+  }, [active, typingByConversation]);
+
+  const pinnedIdSet = useMemo(
+    () => new Set(pins.map((p) => String(p.messageId?._id || p.messageId))),
+    [pins],
+  );
+
+  // Tìm tin nhắn cuối cùng do mình gửi để hiển thị trạng thái Đang gửi / Đã gửi / Đã nhận / Đã xem
+  const myUserId = user?._id || "";
+  const lastMineIndex = useMemo(() => {
+    if (!myUserId) return -1;
+    for (let i = combinedMessages.length - 1; i >= 0; i--) {
+      const m = combinedMessages[i];
+      if (
+        m.type !== "system" &&
+        String(m.senderId?._id || m.senderId) === String(myUserId)
+      ) {
+        return i;
+      }
+    }
+    return -1;
+  }, [combinedMessages, myUserId]);
+
+  const activeOtherOnline =
+    active?.type === "direct" &&
+    active?.otherUser?._id &&
+    onlineUserIds.has(String(active.otherUser._id));
+
+  const activeGroupOnlineCount =
+    active?.type === "group"
+      ? (active.members || []).filter(
+          (m) => m.userId && onlineUserIds.has(String(m.userId._id)),
+        ).length
+      : 0;
+
   if (loading) return <div className="center">Đang kết nối…</div>;
-  if (!user) return <AuthPage onAuthenticated={signed} />;
+  if (!user)
+    return (
+      <>
+        <ToastStack />
+        <AuthPage onAuthenticated={signed} />
+      </>
+    );
+
+  const totalUnreadAll = items.reduce((sum, c) => sum + c.unreadCount, 0);
+
   return (
-    <div className="shell">
+    <div className="shell zshell">
+      {/* Popup Bạn bè & Tìm SĐT */}
       {friendsOpen && (
         <FriendsDialog
           user={user}
           onClose={() => {
             setFriendsOpen(false);
-            refreshFriendRequests();
+            refreshFriendships();
           }}
           onChat={async (id) => {
             await openChat(id);
@@ -650,6 +1048,8 @@ export default function App() {
           )}
         />
       )}
+
+      {/* Dialog Thu hồi tin nhắn */}
       {recallTarget && (
         <div
           className="overlay"
@@ -686,6 +1086,7 @@ export default function App() {
                     await api.patch(`/messages/${target._id}`, {
                       scope: "self",
                     });
+                    setNotice("Đã ẩn tin nhắn ở phía bạn");
                     await history(active._id);
                     await refresh();
                   });
@@ -706,7 +1107,9 @@ export default function App() {
                     await api.patch(`/messages/${target._id}`, {
                       recalled: true,
                     });
+                    setNotice("Đã thu hồi tin nhắn cho cả hai bên");
                     await history(active._id);
+                    await loadSideAssets(active);
                     await refresh();
                   });
                 }}
@@ -725,12 +1128,15 @@ export default function App() {
           </section>
         </div>
       )}
+
+      {/* Dialog Tạo nhóm */}
       {createGroupOpen && (
         <CreateGroupDialog
           user={user}
           onClose={() => setCreateGroupOpen(false)}
           onOpenFriends={() => setFriendsOpen(true)}
           onCreated={async (created) => {
+            setNotice(`Đã tạo nhóm "${created.name || "mới"}" thành công`);
             await refresh();
             await select(await api.get("/conversations/" + created._id));
           }}
@@ -744,6 +1150,8 @@ export default function App() {
           }
         />
       )}
+
+      {/* Dialog Tìm kiếm tin nhắn */}
       {searchOpen && active && (
         <MessageSearchDialog
           conversation={active}
@@ -758,8 +1166,15 @@ export default function App() {
           }
         />
       )}
+
+      {/* Dialog nhập văn bản / xác nhận đăng xuất */}
       {textDialog && (
-        <div className="overlay">
+        <div
+          className="overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTextDialog(null);
+          }}
+        >
           <form
             className="dialog text-dialog"
             onSubmit={(e) => {
@@ -793,7 +1208,7 @@ export default function App() {
                 />
               </label>
             ) : (
-              <p>Bạn có chắc muốn đăng xuất khỏi ChatWeb?</p>
+              <p>Bạn có chắc muốn đăng xuất khỏi SwiftMsg?</p>
             )}
             <div className="card-footer">
               <button type="button" onClick={() => setTextDialog(null)}>
@@ -804,63 +1219,296 @@ export default function App() {
           </form>
         </div>
       )}
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
-          <button onClick={() => setNotice("")}>Đóng</button>
+
+      {/* Dialog xác nhận thao tác quản trị nhóm (Ủy quyền / Xóa thành viên) */}
+      {confirmDialog && (
+        <div
+          className="overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmDialog(null);
+          }}
+        >
+          <section className="dialog text-dialog">
+            <header>
+              <h2>{confirmDialog.title}</h2>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Đóng"
+                onClick={() => setConfirmDialog(null)}
+              >
+                <CloseIcon size={18} />
+              </button>
+            </header>
+            <p className="recall-dialog-desc">{confirmDialog.description}</p>
+            <div className="card-footer">
+              <button type="button" onClick={() => setConfirmDialog(null)}>
+                Hủy
+              </button>
+              <button
+                type="button"
+                className={confirmDialog.danger ? "danger" : "primary"}
+                onClick={() => {
+                  const current = confirmDialog;
+                  setConfirmDialog(null);
+                  attempt(current.onConfirm);
+                }}
+              >
+                {confirmDialog.confirmLabel || "Xác nhận"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
+
+      {/* Popup Cuộc gọi đến kiểu Zalo */}
+      {incomingCall && !activeCall && !callPreflight && (
+        <div className="zincoming-call-toast" role="alertdialog" aria-label="Cuộc gọi đến">
+          <div className="zincoming-call-info">
+            <span className="zincoming-call-icon">
+              <PhoneIncoming size={20} />
+            </span>
+            <div>
+              <b>{incomingCall.callerName || "Cuộc gọi đến"}</b>
+              <small>
+                {incomingCall.callType === "video"
+                  ? "Đang gọi video cho bạn…"
+                  : "Đang gọi thoại cho bạn…"}
+              </small>
+            </div>
+          </div>
+          <div className="zincoming-call-actions">
+            <button
+              type="button"
+              className="zincoming-reject"
+              title="Từ chối"
+              onClick={() => {
+                socket.emit("call.reject", {
+                  conversationId: incomingCall.conversationId,
+                });
+                setIncomingCall(null);
+              }}
+            >
+              <PhoneOff size={17} />
+            </button>
+            <button
+              type="button"
+              className="zincoming-accept"
+              title="Kiểm tra quyền & Nghe máy"
+              onClick={async () => {
+                const payload = incomingCall;
+                setIncomingCall(null);
+                let targetConv = items.find(
+                  (c) => String(c._id) === String(payload.conversationId),
+                );
+                if (!targetConv) {
+                  targetConv = await api
+                    .get(`/conversations/${payload.conversationId}`)
+                    .catch(() => null);
+                }
+                if (targetConv) {
+                  requestCallForConversation(targetConv, payload.callType, {
+                    isIncoming: true,
+                    callerName: payload.callerName,
+                  });
+                }
+              }}
+            >
+              <Phone size={17} />
+              <span>Nghe máy</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal kiểm tra quyền Micro/Camera TRƯỚC KHI bắt đầu cuộc gọi */}
+      {callPreflight && (
+        <CallPermissionModal
+          conversation={callPreflight.conversation}
+          callType={callPreflight.callType}
+          isIncoming={callPreflight.isIncoming}
+          callerName={callPreflight.callerName}
+          onCancel={() => setCallPreflight(null)}
+          onReady={({ stream, callType, micOn, camOn, noiseSuppression }) => {
+            const targetConv = callPreflight.conversation;
+            setCallPreflight(null);
+            setActiveCall({
+              conversation: targetConv,
+              stream,
+              callType,
+              micOn,
+              camOn,
+              noiseSuppression,
+            });
+          }}
+        />
+      )}
+
+      {/* Màn hình Cuộc gọi thoại/video kiểu Zalo */}
+      {activeCall && (
+        <CallModal
+          conversation={activeCall.conversation}
+          user={user}
+          token={token}
+          initialStream={activeCall.stream}
+          initialCallType={activeCall.callType}
+          initialMicOn={activeCall.micOn}
+          initialCamOn={activeCall.camOn}
+          initialNoiseSuppression={activeCall.noiseSuppression}
+          onEnded={() => setActiveCall(null)}
+          onSummaryPosted={async () => {
+            setNotice("AI đã tóm tắt và gửi biên bản cuộc gọi vào nhóm");
+            if (
+              active &&
+              String(active._id) === String(activeCall.conversation._id)
+            ) {
+              shouldScrollBottomRef.current = true;
+              await history(active._id);
+              await refresh();
+            }
+          }}
+        />
+      )}
+
+      {/* Hệ thống thông báo Toast góc phải trượt vào → vụt biến mất */}
+      <ToastStack />
+
+      {/* Lightbox xem ảnh lớn */}
       {imagePreview && (
-        <div className="overlay" onClick={() => setImagePreview(null)}>
-          <img className="lightbox" src={imagePreview} alt="Ảnh phóng lớn" />
-          <button onClick={() => setImagePreview(null)}>Đóng</button>
+        <div className="overlay zlightbox-overlay" onClick={() => setImagePreview(null)}>
+          <div className="zlightbox-toolbar" onClick={(e) => e.stopPropagation()}>
+            <a
+              href={imagePreview}
+              download="swiftmsg-image.png"
+              className="zlightbox-btn"
+              title="Tải ảnh về"
+            >
+              <Download size={18} />
+              <span>Tải xuống</span>
+            </a>
+            <button
+              type="button"
+              className="zlightbox-btn"
+              onClick={() => setImagePreview(null)}
+            >
+              <CloseIcon size={18} />
+              <span>Đóng</span>
+            </button>
+          </div>
+          <img
+            className="lightbox"
+            src={imagePreview}
+            alt="Ảnh phóng lớn"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
+
+      {/* Dialog chọn hội thoại / thành viên / đề xuất người dùng */}
       {dialog && (
-        <div className="overlay">
-          <section className="dialog">
+        <div
+          className="overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDialog(null);
+          }}
+        >
+          <section className="dialog zpicker-dialog">
             <header>
               <h2>{dialog.title}</h2>
-              <button onClick={() => D(null)}>Đóng</button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Đóng"
+                onClick={() => setDialog(null)}
+              >
+                <CloseIcon size={18} />
+              </button>
             </header>
-            {dialog.title === "Chọn người dùng" && (
+            {dialog.title === "Chọn người dùng" ? (
               <form
+                className="zpicker-search-form"
                 onSubmit={(e) => {
                   e.preventDefault();
                   attempt(async () =>
-                    C(await api.get("/users", { params: { q: searchTerm } })),
+                    setChoices(
+                      await api.get("/users", { params: { q: searchTerm } }),
+                    ),
                   );
                 }}
               >
                 <input
-                  placeholder="Tìm theo tên hoặc số điện thoại"
+                  autoFocus
+                  placeholder="Nhập tên hoặc số điện thoại (tối thiểu 2 ký tự)…"
                   value={searchTerm}
-                  onChange={(e) => ST(e.target.value)}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
-                <button>Tìm</button>
+                <button type="submit" className="primary">
+                  Tìm
+                </button>
               </form>
+            ) : (
+              <div className="create-group-search">
+                <Search size={15} />
+                <input
+                  placeholder="Lọc nhanh…"
+                  value={dialogFilter}
+                  onChange={(e) => setDialogFilter(e.target.value)}
+                />
+              </div>
             )}
-            {choices.map((c) => (
-              <button
-                key={c._id}
-                onClick={() =>
-                  attempt(async () => {
-                    await dialog.action(c);
-                    D(null);
-                  })
-                }
-              >
-                {c.name || c.displayName}
-              </button>
-            ))}
-            {!choices.length && <p>Chưa có kết quả.</p>}
+            <div className="zpicker-list">
+              {choices
+                .filter((c) => {
+                  if (!dialogFilter.trim()) return true;
+                  const label = (c.name || c.displayName || "").toLowerCase();
+                  return label.includes(dialogFilter.trim().toLowerCase());
+                })
+                .map((c) => {
+                  const label = c.name || c.displayName || "";
+                  const tone = getAvatarTone(c._id || label);
+                  return (
+                    <button
+                      type="button"
+                      className="zpicker-row"
+                      key={c._id}
+                      onClick={() =>
+                        attempt(async () => {
+                          await dialog.action(c);
+                          setDialog(null);
+                        })
+                      }
+                    >
+                      <span
+                        className="zpicker-avatar"
+                        style={{ background: tone.bg, color: tone.fg }}
+                      >
+                        {c.type === "group" ? (
+                          <UsersRound size={16} />
+                        ) : (
+                          getInitials(label)
+                        )}
+                      </span>
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              {!choices.length && <p className="zinfo-empty">Chưa có kết quả.</p>}
+            </div>
           </section>
         </div>
       )}
-      <nav className="navigation-rail">
+
+      {/* Thanh điều hướng bên trái kiểu Zalo PC + nhận diện SwiftMsg */}
+      <nav className="navigation-rail zrail" aria-label="Điều hướng chính">
+        <div className="zrail-brand" title="SwiftMsg">
+          <SwiftMsgMark size={34} variant="white" />
+        </div>
         <button
+          type="button"
           className="rail-avatar"
-          title="Tài khoản"
+          title={`Tài khoản: ${user.displayName}`}
           onClick={() => navigate("profile")}
           aria-label="Tài khoản"
         >
@@ -869,31 +1517,33 @@ export default function App() {
               key={user.avatarKey}
               path={"/users/" + user._id + "/avatar?v=" + user.avatarKey}
               token={token}
+              alt={user.displayName}
             />
           ) : (
             <UserRound size={22} />
           )}
-          <i />
+          <i title={socketConnected ? "Đang trực tuyến" : "Mất kết nối"} />
         </button>
+
         <button
+          type="button"
           className={page === "chat" ? "rail-active" : ""}
           title="Tin nhắn"
           aria-label="Tin nhắn"
           onClick={() => navigate("chat")}
         >
-          <MessageCircle size={26} />
-          {items.reduce((sum, c) => sum + c.unreadCount, 0) > 0 && (
+          <MessageCircle size={25} />
+          {totalUnreadAll > 0 && (
             <span className="rail-badge">
-              {Math.min(
-                99,
-                items.reduce((sum, c) => sum + c.unreadCount, 0),
-              )}
+              {totalUnreadAll > 99 ? "99+" : totalUnreadAll}
             </span>
           )}
         </button>
+
         <button
+          type="button"
           className="rail-friends-btn"
-          title="Lời mời và bạn bè"
+          title="Bạn bè & Tìm theo SĐT"
           aria-label={
             incomingFriendCount > 0
               ? `Lời mời và bạn bè (${incomingFriendCount} lời mời mới)`
@@ -901,30 +1551,27 @@ export default function App() {
           }
           onClick={() => setFriendsOpen(true)}
         >
-          <UserPlus size={25} />
+          <UserPlus size={24} />
           {incomingFriendCount > 0 && (
             <span className="rail-badge">
               {incomingFriendCount > 99 ? "99+" : incomingFriendCount}
             </span>
           )}
         </button>
+
         <div className="rail-bottom">
           <button
+            type="button"
             className={page === "profile" ? "rail-active" : ""}
             title="Hồ sơ và cài đặt"
             aria-label="Hồ sơ và cài đặt"
             onClick={() => navigate("profile")}
           >
-            <Settings size={25} />
+            <Settings size={24} />
           </button>
         </div>
       </nav>
-      {error && (
-        <div className="banner" role="alert">
-          {error}
-          <button onClick={() => E("")}>×</button>
-        </div>
-      )}
+
       {page === "profile" ? (
         <ProfilePage
           key={user._id}
@@ -939,26 +1586,33 @@ export default function App() {
             ) : null
           }
           onSave={async (data) => {
-            U(await api.patch("/users/me", data));
+            setUser(await api.patch("/users/me", data));
           }}
           onAvatar={async (file) => {
             const body = new FormData();
             body.append("file", file);
-            U(await api.post("/users/me/avatar", body));
+            setUser(await api.post("/users/me/avatar", body));
           }}
           onPermission={() =>
             attempt(async () => {
-              if ("Notification" in window)
-                await Notification.requestPermission();
+              if ("Notification" in window) {
+                const perm = await Notification.requestPermission();
+                if (perm === "granted") {
+                  setNotice("Đã bật quyền thông báo trên trình duyệt");
+                } else {
+                  setError("Trình duyệt đang chặn quyền thông báo");
+                }
+              }
             })
           }
           onLogout={() =>
             askText("Đăng xuất tài khoản", "", async () => {
               await api.delete("/auth/sessions/current");
               socket.disconnect();
+              clearProtectedImageCache();
               setAccessToken(null);
-              T(null);
-              U(null);
+              setToken(null);
+              setUser(null);
             })
           }
         />
@@ -967,10 +1621,13 @@ export default function App() {
           <ConversationList
             items={items}
             activeId={active?._id}
-            strangers={tab}
-            onFolderChange={B}
+            currentUserId={user._id}
+            onlineUserIds={onlineUserIds}
+            typingByConversation={typingByConversation}
+            strangers={strangersTab}
+            onFolderChange={setStrangersTab}
             query={query}
-            onQueryChange={Q}
+            onQueryChange={setQuery}
             unreadOnly={unreadOnly}
             onUnreadChange={setUnreadOnly}
             loading={listLoading}
@@ -979,6 +1636,9 @@ export default function App() {
             onSelect={(c) => attempt(() => select(c))}
             onFindUser={() => setFriendsOpen(true)}
             onCreateGroup={() => setCreateGroupOpen(true)}
+            onTogglePin={handleTogglePinConv}
+            onToggleMute={handleToggleMuteConv}
+            onMarkRead={handleMarkReadConv}
             renderAvatar={(c) =>
               c.type === "direct" && c.otherUser?.avatarKey ? (
                 <ProtectedImage
@@ -998,21 +1658,116 @@ export default function App() {
               ) : null
             }
           />
-          <main className="chat">
+
+          <main
+            className="chat zchat"
+            onDragOver={(e) => {
+              if (active && e.dataTransfer?.types?.includes("Files")) {
+                e.preventDefault();
+                setIsDraggingFile(true);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) {
+                setIsDraggingFile(false);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(false);
+              if (!active) return;
+              const file = e.dataTransfer?.files?.[0];
+              if (file) setPendingFile(file);
+            }}
+          >
+            {/* Cảnh báo mất kết nối Socket */}
+            {!socketConnected && (
+              <div className="zoffline-banner" role="status">
+                <WifiOff size={14} />
+                <span>Mất kết nối máy chủ realtime — đang tự động kết nối lại…</span>
+              </div>
+            )}
+
             {!active ? (
-              <div className="center">
-                <h2>Chào {user.displayName}</h2>
-                <p>Chọn cuộc trò chuyện để bắt đầu.</p>
+              <div className="zwelcome">
+                <div className="zwelcome-card">
+                  <div className="zwelcome-logo-wrap">
+                    <SwiftMsgLogo size={46} layout="horizontal" showTagline={true} />
+                  </div>
+                  <h1>Chào mừng, {user.displayName}!</h1>
+                  <p>
+                    Nhắn tin thời gian thực siêu tốc, truyền tải ảnh &amp; tài liệu
+                    bảo mật, và cộng tác thông minh cùng <b>Trợ lý AI nhóm</b>.
+                  </p>
+                  <div className="zwelcome-highlights">
+                    <div className="zwelcome-pill">
+                      <MessageCircle size={18} />
+                      <div>
+                        <b>Nhắn tin chuẩn Zalo</b>
+                        <small>Cảm xúc, trả lời, ghim tin &amp; trạng thái Đã xem</small>
+                      </div>
+                    </div>
+                    <div className="zwelcome-pill">
+                      <Sparkles size={18} />
+                      <div>
+                        <b>Trợ lý AI nhóm</b>
+                        <small>Tóm tắt tin chưa đọc, tìm quyết định, hỏi tài liệu</small>
+                      </div>
+                    </div>
+                    <div className="zwelcome-pill">
+                      <FileText size={18} />
+                      <div>
+                        <b>Kho ảnh, tệp &amp; liên kết</b>
+                        <small>Kéo thả, dán ảnh Ctrl+V &amp; tra cứu không dấu</small>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="zwelcome-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => setFriendsOpen(true)}
+                    >
+                      <UserPlus size={16} />
+                      Tìm bạn bằng SĐT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreateGroupOpen(true)}
+                    >
+                      <UsersRound size={16} />
+                      Tạo nhóm mới
+                    </button>
+                  </div>
+                </div>
               </div>
             ) : (
               <>
-                <header>
+                {/* Lớp phủ Kéo & Thả tệp kiểu Zalo */}
+                {isDraggingFile && (
+                  <div className="zdrop-overlay">
+                    <div className="zdrop-box">
+                      <Upload size={34} />
+                      <strong>Thả tệp hoặc hình ảnh vào đây</strong>
+                      <small>Sẽ gửi tới {active.name}</small>
+                    </div>
+                  </div>
+                )}
+
+                {/* Header khung chat */}
+                <header className="zchat-header">
                   <div className="chat-heading">
-                    <span className="avatar">
+                    <span
+                      className="avatar zchat-header-avatar"
+                      style={{
+                        background: getAvatarTone(active._id || active.name).bg,
+                        color: getAvatarTone(active._id || active.name).fg,
+                      }}
+                    >
                       {active.type === "group" ? (
-                        <UsersRound size={24} />
+                        <UsersRound size={22} />
                       ) : (
-                        active.name?.slice(0, 1)
+                        getInitials(active.name)
                       )}
                       {active.type === "direct" && active.otherUser?.avatarKey ? (
                         <ProtectedImage
@@ -1035,26 +1790,40 @@ export default function App() {
                           token={token}
                         />
                       ) : null}
+                      {activeOtherOnline && <i className="zonline-dot" />}
                     </span>
-                    <div>
+                    <div className="zchat-title-block">
                       <h2 className="chat-title-wrap">
                         <span>{active.name}</span>
                         {active.type === "group" && active.aiEnabled && (
                           <span className="ai-badge" title="Nhóm tích hợp AI">
-                            <Sparkles size={12} />
+                            <Sparkles size={11} />
                             Nhóm AI
                           </span>
                         )}
                       </h2>
-                      <small>
-                        {active.stranger
-                          ? "Người lạ"
-                          : active.type === "group"
-                            ? `${active.members.length} thành viên`
-                            : "Cuộc trò chuyện riêng"}
+                      <small className="zchat-status-sub">
+                        {activeTypingNames.length > 0 ? (
+                          <span className="zchat-status-typing">
+                            {activeTypingNames.slice(0, 2).join(", ")} đang soạn tin…
+                          </span>
+                        ) : active.stranger ? (
+                          "Người lạ · Chưa kết bạn"
+                        ) : active.type === "group" ? (
+                          `${active.members.length} thành viên${
+                            activeGroupOnlineCount > 0
+                              ? ` · ${activeGroupOnlineCount} đang hoạt động`
+                              : ""
+                          }`
+                        ) : activeOtherOnline ? (
+                          <span className="zchat-status-online">● Đang hoạt động</span>
+                        ) : (
+                          "Cuộc trò chuyện riêng"
+                        )}
                       </small>
                     </div>
                   </div>
+
                   <div className="header-actions">
                     {chatSearch ? (
                       <form
@@ -1117,17 +1886,42 @@ export default function App() {
                         </button>
                       </form>
                     ) : (
-                      <button
-                        className="icon-button"
-                        title="Tìm trong hội thoại"
-                        aria-label="Tìm trong hội thoại"
-                        onClick={() => setSearchOpen(true)}
-                      >
-                        <Search size={21} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Gọi thoại"
+                          aria-label="Gọi thoại"
+                          disabled={Boolean(activeCall)}
+                          onClick={() => requestCallForConversation(active, "audio")}
+                        >
+                          <Phone size={19} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Gọi video"
+                          aria-label="Gọi video"
+                          disabled={Boolean(activeCall)}
+                          onClick={() => requestCallForConversation(active, "video")}
+                        >
+                          <Video size={20} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Tìm tin nhắn trong hội thoại"
+                          aria-label="Tìm trong hội thoại"
+                          onClick={() => setSearchOpen(true)}
+                        >
+                          <Search size={20} />
+                        </button>
+                      </>
                     )}
+
                     {active.type === "group" && active.aiEnabled && (
                       <button
+                        type="button"
                         className={`icon-button ${aiPanelOpen ? "is-active-ai" : ""}`}
                         title="Trợ lý AI nhóm"
                         aria-label="Trợ lý AI nhóm"
@@ -1140,8 +1934,10 @@ export default function App() {
                         <Sparkles size={20} />
                       </button>
                     )}
+
                     <button
-                      className="icon-button"
+                      type="button"
+                      className={`icon-button ${infoOpen ? "is-active-ai" : ""}`}
                       title="Thông tin hội thoại"
                       aria-label="Thông tin hội thoại"
                       onClick={() => {
@@ -1151,251 +1947,422 @@ export default function App() {
                       }}
                     >
                       {infoOpen ? (
-                        <PanelRightClose size={21} />
+                        <PanelRightClose size={20} />
                       ) : (
-                        <PanelRightOpen size={21} />
+                        <PanelRightOpen size={20} />
                       )}
                     </button>
                   </div>
                 </header>
+
+                {/* Banner cuộc gọi nhóm đang diễn ra */}
+                {ongoingCallsByConv[active._id] &&
+                  (!activeCall ||
+                    String(activeCall.conversation._id) !== String(active._id)) && (
+                    <div className="zongoing-call-banner">
+                      <div className="zongoing-call-copy">
+                        <span className="zcall-mini-dot" />
+                        <span>
+                          Cuộc gọi đang diễn ra (
+                          {ongoingCallsByConv[active._id].participants?.length || 1}{" "}
+                          người tham gia)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="zongoing-join-btn"
+                        disabled={Boolean(activeCall)}
+                        onClick={() =>
+                          requestCallForConversation(
+                            active,
+                            ongoingCallsByConv[active._id].callType || "audio",
+                            { isIncoming: true },
+                          )
+                        }
+                      >
+                        <Phone size={14} />
+                        Tham gia ngay
+                      </button>
+                    </div>
+                  )}
+
+                {/* Banner Người lạ kiểu Zalo */}
+                {strangerBannerState && (
+                  <div className="zstranger-banner">
+                    <div className="zstranger-copy">
+                      <ShieldAlert size={16} />
+                      <span>{strangerBannerState.label}</span>
+                    </div>
+                    {strangerBannerState.kind === "none" && (
+                      <button
+                        type="button"
+                        className="primary zstranger-btn"
+                        onClick={() =>
+                          handleStrangerFriendAction(active.otherUser._id)
+                        }
+                      >
+                        <UserPlus size={14} />
+                        Kết bạn
+                      </button>
+                    )}
+                    {strangerBannerState.kind === "incoming" && (
+                      <button
+                        type="button"
+                        className="primary zstranger-btn"
+                        onClick={() =>
+                          handleStrangerFriendAction(active.otherUser._id)
+                        }
+                      >
+                        <Check size={14} />
+                        Chấp nhận kết bạn
+                      </button>
+                    )}
+                    {strangerBannerState.kind === "outgoing" && (
+                      <span className="zstranger-sent-tag">Đã gửi lời mời</span>
+                    )}
+                  </div>
+                )}
+
+                {/* Thanh Ghim tin nhắn gọn gàng kiểu Zalo */}
                 {pins.length > 0 && (
-                  <div className="pins">
-                    <Pin size={16} />
-                    {pins.map((p) => (
-                      <span key={p._id}>
+                  <div className="zpins-bar">
+                    <div className="zpins-main">
+                      <span className="zpins-icon">
+                        <Pin size={15} />
+                      </span>
+                      <button
+                        type="button"
+                        className="zpins-latest"
+                        onClick={() =>
+                          attempt(() => goToMessage(pins[0].messageId._id))
+                        }
+                      >
+                        <b>Tin nhắn đã ghim</b>
+                        <span>
+                          {pins[0].messageId.type === "attachment"
+                            ? `[Tệp] ${pins[0].messageId.content}`
+                            : pins[0].messageId.content}
+                        </span>
+                      </button>
+                      <div className="zpins-controls">
+                        {pins.length > 1 && (
+                          <button
+                            type="button"
+                            className="zpins-more-btn"
+                            onClick={() => setPinsExpanded((v) => !v)}
+                          >
+                            +{pins.length - 1} ghim
+                            {pinsExpanded ? (
+                              <ChevronUp size={14} />
+                            ) : (
+                              <ChevronDown size={14} />
+                            )}
+                          </button>
+                        )}
                         <button
-                          onClick={() =>
-                            attempt(() => goToMessage(p.messageId._id))
-                          }
-                        >
-                          {p.messageId.content}
-                        </button>
-                        <button
+                          type="button"
+                          className="icon-button"
+                          title="Bỏ ghim tin này"
                           aria-label="Bỏ ghim"
                           onClick={() =>
                             attempt(async () => {
                               await api.delete(
-                                `/messages/${p.messageId._id}/pin`,
+                                `/messages/${pins[0].messageId._id}/pin`,
                               );
+                              setNotice("Đã bỏ ghim tin nhắn");
                               await history(active._id);
                             })
                           }
                         >
-                          ×
+                          <CloseIcon size={14} />
                         </button>
-                      </span>
-                    ))}
+                      </div>
+                    </div>
+
+                    {pinsExpanded && pins.length > 1 && (
+                      <div className="zpins-dropdown">
+                        {pins.map((p) => (
+                          <div key={p._id} className="zpins-dropdown-item">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPinsExpanded(false);
+                                attempt(() => goToMessage(p.messageId._id));
+                              }}
+                            >
+                              <Pin size={12} />
+                              <span>
+                                {p.messageId.type === "attachment"
+                                  ? `[Tệp] ${p.messageId.content}`
+                                  : p.messageId.content}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Bỏ ghim"
+                              onClick={() =>
+                                attempt(async () => {
+                                  await api.delete(
+                                    `/messages/${p.messageId._id}/pin`,
+                                  );
+                                  setNotice("Đã bỏ ghim tin nhắn");
+                                  await history(active._id);
+                                })
+                              }
+                            >
+                              <CloseIcon size={13} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-                <div className="feed" ref={feedRef}>
-                  <button
-                    onClick={() =>
-                      attempt(async () => {
-                        if (messages.length) {
-                          const older = await api.get(
-                            `/conversations/${active._id}/messages`,
-                            { params: { before: messages[0].seq } },
-                          );
-                          M([...older, ...messages]);
-                        }
-                      })
-                    }
+
+                {/* Vùng hiển thị tin nhắn (Zalo Feed) */}
+                <div className="zfeed-wrap">
+                  <div
+                    className="feed zfeed"
+                    ref={feedRef}
+                    onScroll={handleFeedScroll}
                   >
-                    Tải tin cũ
-                  </button>
-                  {conversationLoading && (
-                    <p className="empty" role="status">
-                      Đang tải cuộc trò chuyện…
-                    </p>
-                  )}
-                  {!conversationLoading && !messages.length && (
-                    <p className="empty">Chưa có tin nhắn.</p>
-                  )}
-                  {messages.map((m) => (
-                    <div
-                      key={m._id}
-                      id={"message-" + m._id}
-                      className={`message ${String(m.senderId?._id || m.senderId) === user._id ? "mine" : ""} ${highlightedId === m._id ? "highlighted" : ""}`}
-                    >
-                      {m.forwardedFromId && <small>Chuyển tiếp</small>}
-                      {!m.recalledAt && m.replyToId && (
-                        <blockquote>
-                          {m.replyToId.recalledAt
-                            ? "Tin nhắn đã thu hồi"
-                            : m.replyToId.content}
-                        </blockquote>
-                      )}
-                      {(m.recalledAt || m.type !== "attachment") && (
+                    {messages.length >= 50 && (
+                      <button
+                        type="button"
+                        className="zload-older-btn"
+                        onClick={() =>
+                          attempt(async () => {
+                            if (messages.length) {
+                              const older = await api.get(
+                                `/conversations/${active._id}/messages`,
+                                { params: { before: messages[0].seq } },
+                              );
+                              if (!older.length) {
+                                setNotice("Đã hiển thị toàn bộ lịch sử tin nhắn");
+                              } else {
+                                setMessages([...older, ...messages]);
+                              }
+                            }
+                          })
+                        }
+                      >
+                        Tải tin nhắn cũ hơn
+                      </button>
+                    )}
+
+                    {conversationLoading && (
+                      <p className="empty" role="status">
+                        Đang tải cuộc trò chuyện…
+                      </p>
+                    )}
+
+                    {!conversationLoading && !combinedMessages.length && (
+                      <div className="zfeed-empty-card">
+                        <span
+                          className="zfeed-empty-avatar"
+                          style={{
+                            background: getAvatarTone(active._id || active.name).bg,
+                            color: getAvatarTone(active._id || active.name).fg,
+                          }}
+                        >
+                          {active.type === "group" ? (
+                            <UsersRound size={32} />
+                          ) : (
+                            getInitials(active.name)
+                          )}
+                        </span>
+                        <strong>{active.name}</strong>
                         <p>
-                          {m.recalledAt
-                            ? "Tin nhắn đã được thu hồi"
-                            : chatSearch?.query
-                              ? highlightVietnamese(m.content, chatSearch.query)
-                              : m.content}
+                          {active.type === "group"
+                            ? "Nhóm đã sẵn sàng! Hãy gửi lời chào hoặc chia sẻ tài liệu đầu tiên."
+                            : "Hãy gửi lời chào để bắt đầu cuộc trò chuyện."}
                         </p>
-                      )}
-                      {!m.recalledAt && m.type === "attachment" && (
-                        <MessageImages
-                          messageId={m._id}
-                          token={token}
-                          onOpen={setImagePreview}
-                        />
-                      )}
-                      <small>
-                        {new Date(m.createdAt).toLocaleTimeString("vi-VN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </small>
-                      {!m.recalledAt && (
-                        <div className="actions">
-                          <button onClick={() => Y(m)}>Trả lời</button>
-                          <button
-                            onClick={() =>
+                      </div>
+                    )}
+
+                    {combinedMessages.map((m, index) => {
+                      const prev = combinedMessages[index - 1];
+                      const next = combinedMessages[index + 1];
+                      const senderId = String(m.senderId?._id || m.senderId || "");
+                      const isMine = senderId === String(user._id);
+
+                      const prevDate = prev
+                        ? new Date(prev.createdAt).toDateString()
+                        : null;
+                      const currDate = new Date(m.createdAt).toDateString();
+                      const showDateDivider = !prev || prevDate !== currDate;
+
+                      const prevSender = prev
+                        ? String(prev.senderId?._id || prev.senderId || "")
+                        : null;
+                      const nextSender = next
+                        ? String(next.senderId?._id || next.senderId || "")
+                        : null;
+
+                      const prevGapMs = prev
+                        ? new Date(m.createdAt) - new Date(prev.createdAt)
+                        : Infinity;
+                      const nextGapMs = next
+                        ? new Date(next.createdAt) - new Date(m.createdAt)
+                        : Infinity;
+
+                      const isFirstInGroup =
+                        showDateDivider ||
+                        prev?.type === "system" ||
+                        prevSender !== senderId ||
+                        prevGapMs > 5 * 60 * 1000;
+
+                      const isLastInGroup =
+                        !next ||
+                        next.type === "system" ||
+                        new Date(next.createdAt).toDateString() !== currDate ||
+                        nextSender !== senderId ||
+                        nextGapMs > 5 * 60 * 1000;
+
+                      // Tính trạng thái tin nhắn cho tin cuối cùng do mình gửi
+                      let statusLabel = null;
+                      let seenUsers = [];
+                      if (index === lastMineIndex && isMine) {
+                        if (m._optimisticStatus === "sending") {
+                          statusLabel = "sending";
+                        } else if (!m._optimisticStatus) {
+                          seenUsers = (active.members || [])
+                            .filter(
+                              (mem) =>
+                                mem.userId &&
+                                String(mem.userId._id) !== String(user._id) &&
+                                (mem.lastReadSeq || 0) >= (m.seq || 1),
+                            )
+                            .map((mem) => mem.userId);
+                          if (seenUsers.length > 0) {
+                            statusLabel = "seen";
+                          } else if (activeOtherOnline || activeGroupOnlineCount > 1) {
+                            statusLabel = "delivered";
+                          } else {
+                            statusLabel = "sent";
+                          }
+                        }
+                      }
+
+                      return (
+                        <div key={m._id} className="zmsg-slot">
+                          {showDateDivider && (
+                            <div className="zdate-divider">
+                              <span>{formatDateDivider(m.createdAt)}</span>
+                            </div>
+                          )}
+                          <MessageBubble
+                            message={m}
+                            isMine={isMine}
+                            isGroup={active.type === "group"}
+                            isFirstInGroup={isFirstInGroup}
+                            isLastInGroup={isLastInGroup}
+                            isHighlighted={highlightedId === m._id}
+                            isPinned={pinnedIdSet.has(String(m._id))}
+                            searchQuery={chatSearch?.query || ""}
+                            token={token}
+                            currentUserId={user._id}
+                            mentionNames={groupMentionNames}
+                            statusLabel={statusLabel}
+                            seenUsers={seenUsers}
+                            onReply={(msg) => setReply(msg)}
+                            onPin={(msg) =>
                               attempt(async () => {
-                                await api.put(`/messages/${m._id}/pin`);
+                                await api.put(`/messages/${msg._id}/pin`);
+                                setNotice("Đã ghim tin nhắn");
                                 await history(active._id);
                               })
                             }
-                          >
-                            Ghim
-                          </button>
-                          <button
-                            onClick={() =>
+                            onForward={(msg) =>
                               attempt(async () => {
                                 choose("Chuyển tiếp đến", items, async (c) => {
                                   await api.post(
-                                    `/messages/${m._id}/forwards`,
+                                    `/messages/${msg._id}/forwards`,
                                     {
                                       conversationId: c._id,
                                       clientMessageId: crypto.randomUUID(),
                                     },
                                   );
+                                  setNotice(`Đã chuyển tiếp tới ${c.name}`);
                                 });
                               })
                             }
-                          >
-                            Chuyển tiếp
-                          </button>
-                          {m.type === "attachment" && (
-                            <button onClick={() => download(m)}>Tải tệp</button>
-                          )}
-                          {String(m.senderId?._id || m.senderId) ===
-                            user._id && (
-                            <button onClick={() => setRecallTarget(m)}>
-                              Thu hồi
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <footer>
-                  {uploadState && (
-                    <div
-                      className={`upload-status-bar ${uploadState.status === "error" ? "is-error" : ""}`}
-                      role="status"
-                    >
-                      <div className="upload-status-meta">
-                        <span className="upload-status-name">
-                          {uploadState.status === "error"
-                            ? `Lỗi tải "${uploadState.fileName}": ${uploadState.error}`
-                            : `Đang tải "${uploadState.fileName}"… ${uploadState.percent}%`}
-                        </span>
-                        <div className="upload-status-actions">
-                          {uploadState.status === "error" && (
-                            <button
-                              type="button"
-                              className="upload-retry-btn"
-                              onClick={() => uploadAttachment(uploadState.file)}
-                            >
-                              Thử lại
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label="Đóng thông báo tải tệp"
-                            onClick={() => setUploadState(null)}
-                          >
-                            <CloseIcon size={14} />
-                          </button>
-                        </div>
-                      </div>
-                      {uploadState.status === "uploading" && (
-                        <div className="upload-progress-track">
-                          <div
-                            className="upload-progress-fill"
-                            style={{ width: `${uploadState.percent}%` }}
+                            onDownload={download}
+                            onRecall={(msg) => setRecallTarget(msg)}
+                            onReact={handleReact}
+                            onRetry={retryFailedMessage}
+                            onOpenImage={setImagePreview}
+                            onJumpToMessage={(id) =>
+                              attempt(() => goToMessage(id))
+                            }
                           />
                         </div>
-                      )}
-                    </div>
-                  )}
-                  {reply && (
-                    <div className="pins">
-                      Trả lời: {reply.content}
-                      <button onClick={() => Y(null)}>×</button>
-                    </div>
-                  )}
-                  <div className="composer-toolbar">
+                      );
+                    })}
+
+                    {/* Chỉ báo đối phương đang soạn tin */}
+                    {activeTypingNames.length > 0 && (
+                      <div className="ztyping-indicator" role="status">
+                        <span className="ztyping-dots">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        <span>
+                          {activeTypingNames.slice(0, 2).join(", ")} đang soạn tin…
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Nút cuộn nhanh xuống cuối */}
+                  {showScrollBottom && (
                     <button
-                      className="icon-button"
-                      title="Chọn ảnh"
-                      aria-label="Chọn ảnh"
-                      onClick={() => imageInputRef.current.click()}
+                      type="button"
+                      className="zscroll-bottom-btn"
+                      title="Xuống tin nhắn mới nhất"
+                      aria-label="Xuống tin nhắn mới nhất"
+                      onClick={scrollFeedToBottom}
                     >
-                      <ImageIcon size={21} />
+                      <ArrowDown size={18} />
                     </button>
-                    <input
-                      ref={imageInputRef}
-                      type="file"
-                      hidden
-                      accept="image/*"
-                      onChange={upload}
-                    />
-                    <label className="icon-button" title="Đính kèm tệp">
-                      <Paperclip size={21} />
-                      <input
-                        type="file"
-                        hidden
-                        onChange={upload}
-                        disabled={busy}
-                      />
-                    </label>
-                  </div>
-                  <div className="composer">
-                    <label className="file">
-                      Tệp
-                      <input type="file" onChange={upload} disabled={busy} />
-                    </label>
-                    <textarea
-                      placeholder="Nhập tin nhắn…"
-                      value={text}
-                      onChange={(e) => X(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          send();
-                        }
-                      }}
-                    />
-                    <button className="primary" onClick={send} disabled={busy}>
-                      {busy ? (
-                        "Đang gửi…"
-                      ) : (
-                        <>
-                          <Send size={17} />
-                          Gửi
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </footer>
+                  )}
+                </div>
+
+                {/* Thanh soạn tin nhắn kiểu Zalo PC */}
+                <Composer
+                  key={active._id}
+                  active={active}
+                  user={user}
+                  token={token}
+                  text={text}
+                  onTextChange={setText}
+                  reply={reply}
+                  onClearReply={() => setReply(null)}
+                  uploadState={uploadState}
+                  onClearUploadState={() => setUploadState(null)}
+                  onRetryUpload={uploadAttachment}
+                  pendingFile={pendingFile}
+                  onPendingFileChange={setPendingFile}
+                  busy={busy}
+                  aiThinking={aiThinking}
+                  onSendText={sendText}
+                  onSendLike={sendQuickLike}
+                  onSendFile={uploadAttachment}
+                  onAskAi={askGroupAiInline}
+                  onTypingChange={(typing) => {
+                    if (!active?._id) return;
+                    socket.emit(typing ? "typing.start" : "typing.stop", {
+                      conversationId: active._id,
+                    });
+                  }}
+                />
               </>
             )}
           </main>
+
+          {/* Bảng Trợ lý AI nhóm */}
           {active?.type === "group" && active.aiEnabled && aiPanelOpen && (
             <GroupAiPanel
               group={active}
@@ -1403,164 +2370,170 @@ export default function App() {
               onJumpToMessage={(id) => attempt(() => goToMessage(id))}
             />
           )}
-          {active?.type === "group" && infoOpen && (
-            <aside className="info">
-              <div className="info-title">
-                <h3>Thông tin nhóm</h3>
-                <button
-                  className="icon-button"
-                  title="Đóng thông tin"
-                  aria-label="Đóng thông tin"
-                  onClick={() => setInfoOpen(false)}
-                >
-                  <CloseIcon size={18} />
-                </button>
-              </div>
-              <div className="group-identity">
-                <span className="group-avatar">
-                  {active.avatarKey && (
-                    <ProtectedImage
-                      path={"/conversations/" + active._id + "/avatar"}
-                      token={token}
-                    />
-                  )}
-                  {!active.avatarKey && <UsersRound size={38} />}
-                </span>
-                <h2>{active.name}</h2>
-                <small>
-                  {active.members.length} thành viên
-                  {active.aiEnabled ? " · Nhóm tích hợp AI" : " · Nhóm thường"}
-                </small>
-              </div>
-              <h4>Thành viên nhóm ({active.members.length})</h4>{" "}
-              {isOwner && (
-                <label className="group-photo-button">
-                  <ImageIcon size={16} />
-                  Đổi ảnh nhóm
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) =>
-                      attempt(async () => {
-                        const body = new FormData();
-                        body.append("file", e.target.files[0]);
-                        await api.post(
-                          "/conversations/" + active._id + "/avatar",
-                          body,
-                        );
-                        await select(
-                          (await refresh()).find((c) => c._id === active._id),
-                        );
-                      })
-                    }
-                  />
-                </label>
-              )}
-              {active.members.map((m) => (
-                <p key={m._id}>
-                  {m.userId.displayName}
-                  {m.role === "owner" ? " · Trưởng nhóm" : ""}
-                </p>
-              ))}
-              <button
-                onClick={() =>
-                  attempt(async () => {
-                    findPeople();
-                  })
-                }
-              >
-                Đề xuất thành viên
-              </button>
-              {requests.map((r) => (
-                <article key={r._id}>
-                  {r.candidateId.displayName}
-                  {["approved", "rejected"].map((status) => (
-                    <button
-                      key={status}
-                      onClick={() =>
-                        attempt(async () => {
-                          await api.patch(`/join-requests/${r._id}`, {
-                            status,
-                          });
-                          await select(
-                            (await refresh()).find((c) => c._id === active._id),
-                          );
-                        })
-                      }
-                    >
-                      {status === "approved" ? "Duyệt" : "Từ chối"}
-                    </button>
-                  ))}
-                </article>
-              ))}
-              {isOwner && (
-                <button
-                  onClick={() =>
-                    attempt(async () => {
-                      askText("Đổi tên nhóm", active.name, async (name) => {
-                        if (name) {
-                          await api.patch(`/conversations/${active._id}`, {
-                            name,
-                          });
-                          await select(
-                            (await refresh()).find((c) => c._id === active._id),
-                          );
-                        }
-                      });
-                    })
-                  }
-                >
-                  Đổi tên
-                </button>
-              )}
-              {isOwner && (
-                <button
-                  onClick={() =>
-                    attempt(async () => {
-                      choose(
-                        "Chọn trưởng nhóm mới",
-                        active.members
-                          .filter((m) => m.userId && m.userId._id !== user._id)
-                          .map((m) => ({
-                            ...m.userId,
-                            name: m.userId.displayName,
-                          })),
-                        async (p) => {
-                          await api.put(`/conversations/${active._id}/owner`, {
-                            userId: p._id,
-                          });
-                          await select(
-                            (await refresh()).find((c) => c._id === active._id),
-                          );
-                        },
+
+          {/* Bảng Thông tin Hội thoại bên phải (hỗ trợ cả 1-1 và Nhóm!) */}
+          {active && infoOpen && (
+            <ConversationInfoDrawer
+              active={active}
+              user={user}
+              token={token}
+              isOwner={isOwner}
+              isDeputy={isDeputy}
+              onlineUserIds={onlineUserIds}
+              files={conversationFiles}
+              links={conversationLinks}
+              requests={requests}
+              onClose={() => setInfoOpen(false)}
+              onTogglePin={() => handleTogglePinConv(active)}
+              onToggleMute={() => handleToggleMuteConv(active)}
+              onOpenAiPanel={() => {
+                setAiPanelOpen(true);
+                setInfoOpen(false);
+              }}
+              onSendFriendRequest={handleStrangerFriendAction}
+              onFindPeople={() => attempt(async () => findPeople())}
+              onReviewRequest={(reqId, status) =>
+                attempt(async () => {
+                  await api.patch(`/join-requests/${reqId}`, { status });
+                  setNotice(
+                    status === "approved"
+                      ? "Đã duyệt thành viên vào nhóm"
+                      : "Đã từ chối đề xuất thành viên",
+                  );
+                  const updated = (await refresh()).find(
+                    (c) => c._id === active._id,
+                  );
+                  if (updated) await select(updated);
+                })
+              }
+              onRenameGroup={() =>
+                attempt(async () => {
+                  askText("Đổi tên nhóm", active.name, async (name) => {
+                    if (name) {
+                      await api.patch(`/conversations/${active._id}`, { name });
+                      setNotice(`Đã đổi tên nhóm thành "${name.trim()}"`);
+                      const updated = (await refresh()).find(
+                        (c) => c._id === active._id,
                       );
-                    })
-                  }
-                >
-                  Chuyển trưởng nhóm
-                </button>
-              )}
-              <button
-                onClick={() =>
-                  attempt(async () => {
-                    await api.delete(`/conversations/${active._id}/members/me`);
-                    A(null);
-                    await refresh();
-                  })
-                }
-              >
-                Rời nhóm
-              </button>
-              <h3 className="section-title">Ảnh và tệp đã chia sẻ</h3>
-              {groupFiles.map((f) => (
-                <button
-                  key={f._id}
-                  onClick={() => download({ _id: f.messageId._id })}
-                >
-                  {f.originalName}
-                </button>
-              ))}
-            </aside>
+                      if (updated) await select(updated);
+                    }
+                  });
+                })
+              }
+              onChangeGroupAvatar={(file) =>
+                attempt(async () => {
+                  const body = new FormData();
+                  body.append("file", file);
+                  await api.post(
+                    "/conversations/" + active._id + "/avatar",
+                    body,
+                  );
+                  setNotice("Đã cập nhật ảnh đại diện nhóm");
+                  const updated = (await refresh()).find(
+                    (c) => c._id === active._id,
+                  );
+                  if (updated) await select(updated);
+                })
+              }
+              onTransferOwner={() =>
+                attempt(async () => {
+                  choose(
+                    "Chọn trưởng nhóm mới",
+                    active.members
+                      .filter((m) => m.userId && m.userId._id !== user._id)
+                      .map((m) => ({
+                        ...m.userId,
+                        name: m.userId.displayName,
+                      })),
+                    async (p) => {
+                      await api.put(`/conversations/${active._id}/owner`, {
+                        userId: p._id,
+                      });
+                      setNotice(`Đã ủy quyền Trưởng nhóm cho ${p.displayName}`);
+                      const updated = (await refresh()).find(
+                        (c) => c._id === active._id,
+                      );
+                      if (updated) await select(updated);
+                    },
+                  );
+                })
+              }
+              onAssignOwnerDirect={(memberUser) =>
+                setConfirmDialog({
+                  title: "Ủy quyền Trưởng nhóm",
+                  description: `Bạn có chắc muốn chuyển quyền Trưởng nhóm cho ${memberUser.displayName}? Bạn sẽ trở thành thành viên thường của nhóm.`,
+                  confirmLabel: "Ủy quyền",
+                  danger: false,
+                  onConfirm: async () => {
+                    await api.put(`/conversations/${active._id}/owner`, {
+                      userId: memberUser._id,
+                    });
+                    setNotice(
+                      `Đã ủy quyền Trưởng nhóm cho ${memberUser.displayName}`,
+                    );
+                    const updated = (await refresh()).find(
+                      (c) => c._id === active._id,
+                    );
+                    if (updated) await select(updated);
+                  },
+                })
+              }
+              onSetDeputy={(memberUser) =>
+                attempt(async () => {
+                  await api.put(`/conversations/${active._id}/deputy`, {
+                    userId: memberUser._id,
+                  });
+                  setNotice(
+                    `Đã bổ nhiệm ${memberUser.displayName} làm Phó nhóm (được phép duyệt yêu cầu vào nhóm)`,
+                  );
+                  const updated = (await refresh()).find(
+                    (c) => c._id === active._id,
+                  );
+                  if (updated) await select(updated);
+                })
+              }
+              onRemoveDeputy={() =>
+                attempt(async () => {
+                  await api.delete(`/conversations/${active._id}/deputy`);
+                  setNotice("Đã gỡ quyền Phó nhóm");
+                  const updated = (await refresh()).find(
+                    (c) => c._id === active._id,
+                  );
+                  if (updated) await select(updated);
+                })
+              }
+              onKickMember={(memberUser) =>
+                setConfirmDialog({
+                  title: "Xóa thành viên khỏi nhóm",
+                  description: `Bạn có chắc muốn xóa ${memberUser.displayName} khỏi nhóm "${active.name}"? Người này sẽ không thể tiếp tục xem hoặc gửi tin nhắn trong nhóm.`,
+                  confirmLabel: "Xóa khỏi nhóm",
+                  danger: true,
+                  onConfirm: async () => {
+                    await api.delete(
+                      `/conversations/${active._id}/members/${memberUser._id}`,
+                    );
+                    setNotice(`Đã xóa ${memberUser.displayName} khỏi nhóm`);
+                    const updated = (await refresh()).find(
+                      (c) => c._id === active._id,
+                    );
+                    if (updated) await select(updated);
+                  },
+                })
+              }
+              onLeaveGroup={() =>
+                attempt(async () => {
+                  const leftName = active.name;
+                  await api.delete(`/conversations/${active._id}/members/me`);
+                  setNotice(`Đã rời khỏi nhóm "${leftName}"`);
+                  setActive(null);
+                  selectedConversation.current = null;
+                  activeSnapshot.current = null;
+                  await refresh();
+                })
+              }
+              onDownloadFile={download}
+              onOpenImage={setImagePreview}
+            />
           )}
         </>
       )}

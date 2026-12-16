@@ -1,0 +1,1275 @@
+/* ==========================================================================
+   SwiftMsg — Global Motion System, AI Mode Glow & Zalo-Style Call UI
+   ========================================================================== */
+
+/* ---------- 1. Global Motion Keyframes & Smooth Micro-interactions ---------- */
+@keyframes smFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes smFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes smDialogSpring {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes smPanelSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes smMenuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes smToastSlide {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes smSpringPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(6px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes smFloatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes smOnlinePulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 184, 124, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 184, 124, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 184, 124, 0); }
+}
+
+@keyframes smAiBorderFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes smCallRing {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+  70% { box-shadow: 0 0 0 22px rgba(56, 189, 248, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+@keyframes smRecPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.18); }
+}
+
+/* Global tactile press & fluid transitions */
+button {
+  transition:
+    background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Auth Page smooth entry & floating showcase */
+.swift-auth-card {
+  animation: smDialogSpring 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.swift-promo-top {
+  animation: smFadeSlideUp 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.swift-mockup-window {
+  animation: smFadeSlideUp 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.swift-float-card.is-ai {
+  animation: smFloatGentle 5.2s ease-in-out infinite;
+}
+.swift-float-card.is-msg {
+  animation: smFloatGentle 6s ease-in-out 0.7s infinite;
+}
+
+/* Welcome Screen staggered entrance */
+.zwelcome-card {
+  animation: smDialogSpring 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zwelcome-pill {
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.zwelcome-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--z-blue-border);
+  box-shadow: 0 6px 16px rgba(0, 132, 255, 0.1);
+}
+
+/* Sidebar, Online Dots & Badges */
+.zonline-dot {
+  animation: smOnlinePulse 2.8s ease-out infinite;
+}
+.zconv-item {
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zconv-item em,
+.rail-badge,
+.tab-unread {
+  animation: smSpringPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Modals, Popovers, Panels & Toasts */
+.overlay {
+  animation: smFadeIn 0.18s ease-out;
+}
+.overlay > .dialog {
+  animation: smDialogSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zinfo-drawer,
+.zai-panel {
+  animation: smPanelSlideRight 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zconv-context-menu,
+.zinfo-member-menu,
+.zemoji-popover,
+.zmention-popup,
+.zpins-dropdown {
+  animation: smMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top right;
+}
+.zemoji-popover,
+.zmention-popup {
+  transform-origin: bottom left;
+}
+.znotice,
+.zincoming-call-toast {
+  animation: smToastSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zscroll-bottom-btn {
+  animation: smSpringPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Message Feed & Bubbles */
+.zmsg-slot {
+  animation: smFadeSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zmsg-react-picker {
+  animation: smSpringPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zmsg-reaction-pill {
+  animation: smSpringPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zmsg-reaction-pill:hover {
+  transform: translateY(-1px) scale(1.06);
+}
+.zcomposer-send-btn,
+.zcomposer-like-btn,
+.zcomposer-ai-send-btn {
+  animation: smSpringPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- 2. Composer AI Mode — Animated Glowing Border ---------- */
+.zcomposer-ai-shortcut {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0284c7;
+  font-size: 12.5px;
+  font-weight: 700;
+  gap: 5px;
+}
+.zcomposer-ai-shortcut:hover {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+}
+.zcomposer-ai-shortcut.is-selected {
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 55%, #8b5cf6 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+
+.zcomposer-shell.is-ai-mode {
+  margin: 0 12px 10px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(
+      115deg,
+      #38bdf8,
+      #0084ff,
+      #8b5cf6,
+      #ec4899,
+      #06b6d4,
+      #38bdf8
+    ) border-box;
+  background-size: 100% 100%, 300% 300%;
+  animation: smAiBorderFlow 4s ease infinite;
+  box-shadow:
+    0 6px 26px rgba(14, 165, 233, 0.22),
+    0 0 20px rgba(139, 92, 246, 0.18);
+  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zcomposer-ai-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+  background: linear-gradient(
+    90deg,
+    rgba(14, 165, 233, 0.1) 0%,
+    rgba(139, 92, 246, 0.12) 100%
+  );
+  border-bottom: 1px solid rgba(99, 102, 241, 0.14);
+  font-size: 12px;
+  color: #1e3a8a;
+  animation: smFadeIn 0.2s ease;
+}
+.zcomposer-ai-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zcomposer-ai-banner-title svg {
+  color: #6366f1;
+}
+.zcomposer-ai-exit {
+  border: 0;
+  background: rgba(255, 255, 255, 0.8);
+  color: #475569;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  gap: 4px;
+}
+.zcomposer-ai-exit:hover {
+  background: #ffffff;
+  color: #dc2626;
+}
+.zcomposer-shell.is-ai-mode .zcomposer-input-row textarea {
+  background: #f5f8ff;
+}
+.zcomposer-shell.is-ai-mode .zcomposer-input-row textarea:focus {
+  background: #ffffff;
+  border-color: #6366f1;
+  outline: 2px solid rgba(99, 102, 241, 0.18);
+}
+.zcomposer-ai-send-btn {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 0;
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.34);
+}
+.zcomposer-ai-send-btn:hover {
+  background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+}
+
+/* ---------- 3. Inline AI Response Card inside Chat Feed ---------- */
+.zmsg-ai-card-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+  animation: smDialogSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zmsg-ai-card {
+  width: min(92%, 680px);
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#ffffff, #f8fbff) padding-box,
+    linear-gradient(125deg, #38bdf8, #6366f1, #0ea5e9) border-box;
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.12);
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zmsg-ai-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.zmsg-ai-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #4f46e5;
+}
+.zmsg-ai-card-head time {
+  font-size: 11px;
+  color: var(--z-text-sub);
+}
+.zmsg-ai-card-prompt {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0369a1;
+  background: #e0f2fe;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+.zmsg-ai-card-body {
+  font-size: 13.8px;
+  line-height: 1.55;
+  color: var(--z-text-main);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.zmsg-ai-card-sources {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zmsg-ai-card-sources > span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+/* ---------- 4. Ongoing Call Banner & Incoming Call Toast ---------- */
+.zongoing-call-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, #ecfdf5 0%, #e0f2fe 100%);
+  border-bottom: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 13px;
+  font-weight: 600;
+  animation: smFadeSlideUp 0.2s ease;
+}
+.zongoing-call-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.zongoing-join-btn {
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 0;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.zongoing-join-btn:hover {
+  background: #059669;
+  color: #ffffff;
+}
+
+.zincoming-call-toast {
+  position: fixed;
+  right: 22px;
+  top: 20px;
+  z-index: 85;
+  width: 356px;
+  background: linear-gradient(135deg, #0b192c 0%, #102a4c 100%);
+  color: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 42px rgba(3, 20, 45, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zincoming-call-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.zincoming-call-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  color: #ffffff;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  animation: smCallRing 1.6s infinite;
+}
+.zincoming-call-info b {
+  display: block;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zincoming-call-info small {
+  color: #93c5fd;
+  font-size: 12px;
+}
+.zincoming-call-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.zincoming-reject {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: #ef4444;
+  color: #ffffff;
+}
+.zincoming-reject:hover {
+  background: #dc2626;
+}
+.zincoming-accept {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.zincoming-accept:hover {
+  background: #059669;
+  color: #ffffff;
+}
+
+/* ---------- 5. Call Permission Pre-Check Modal ---------- */
+.zcall-perm-dialog {
+  width: min(490px, calc(100vw - 32px));
+  padding: 20px 22px;
+  gap: 14px;
+}
+.zcall-perm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--z-blue);
+}
+.zcall-perm-head h2 {
+  font-size: 16px;
+  margin: 0 0 2px;
+  color: var(--z-navy);
+}
+.zcall-perm-video-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+}
+.zcall-perm-video-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+.zcall-perm-video-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.zcall-perm-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zcall-perm-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--z-border);
+  background: #f8fafd;
+}
+.zcall-perm-row.is-clickable {
+  cursor: pointer;
+}
+.zcall-perm-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--z-blue);
+}
+.zcall-perm-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--z-blue);
+}
+.zcall-perm-label b {
+  display: block;
+  font-size: 13px;
+  color: var(--z-text-main);
+}
+.zcall-perm-label small {
+  font-size: 11.5px;
+}
+.zcall-perm-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zcall-toggle-mini {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+.zperm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.zperm-pill.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+.zperm-pill.is-checking {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.zperm-pill.is-err {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.zperm-pill.is-muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+.zcall-mic-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 4px;
+  font-size: 12px;
+  color: var(--z-text-sub);
+}
+.zcall-mic-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.zcall-mic-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #0ea5e9);
+  border-radius: 999px;
+  transition: width 0.08s linear;
+}
+.zcall-perm-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.zcall-start-btn {
+  background: #10b981;
+  color: #ffffff;
+}
+.zcall-start-btn:hover {
+  background: #059669;
+}
+
+/* ---------- 6. Active Zalo-Style Call Overlay & Group AI Summary ---------- */
+.zcall-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(5, 13, 26, 0.88);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: smFadeIn 0.2s ease;
+}
+.zcall-shell {
+  width: min(980px, 100%);
+  height: min(680px, calc(100vh - 40px));
+  background: linear-gradient(160deg, #0b192c 0%, #102542 52%, #091526 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  color: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  animation: smDialogSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zcall-shell.has-ai-side {
+  width: min(1180px, 100%);
+}
+.zcall-stage-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zcall-topbar {
+  height: 64px;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zcall-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.zcall-topbar-left h2 {
+  font-size: 16px;
+  margin: 0 0 2px;
+  color: #ffffff;
+}
+.zcall-topbar-left small {
+  color: #94a3b8;
+  font-size: 12px;
+}
+.zcall-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zcall-live-badge i,
+.zcall-mini-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  display: inline-block;
+  animation: smRecPulse 1.5s infinite;
+}
+.zcall-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.zcall-ns-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 600;
+}
+.zcall-top-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+.zcall-top-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.zcall-error-strip {
+  padding: 8px 18px;
+  background: rgba(220, 38, 38, 0.25);
+  color: #fecaca;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.zcall-grid {
+  flex: 1;
+  min-height: 0;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.zcall-grid.count-1 {
+  grid-template-columns: 1fr;
+}
+.zcall-tile {
+  position: relative;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.zcall-tile.is-speaking {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+.zcall-tile-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zcall-tile-video.is-mirrored {
+  transform: scaleX(-1);
+}
+.zcall-tile-avatar-wrap {
+  display: grid;
+  place-items: center;
+}
+.zcall-tile-avatar {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 800;
+  background: #1e3a5f;
+  color: #e0f2fe;
+  overflow: hidden;
+  transition: box-shadow 0.12s linear;
+}
+.zcall-tile-avatar .protected-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.zcall-ring-pulse {
+  animation: smCallRing 1.8s infinite;
+}
+.zcall-waiting-text {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: #94a3b8;
+}
+.zcall-tile-footer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(7, 17, 32, 0.68);
+  backdrop-filter: blur(6px);
+  font-size: 12.5px;
+}
+.zcall-tile-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #7dd3fc;
+}
+.zcall-tile-badges .is-off {
+  color: #f87171;
+}
+
+/* Zalo Call Bottom Control Bar */
+.zcall-controls {
+  padding: 14px 20px 18px;
+  background: rgba(0, 0, 0, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.zcall-ctrl-btn {
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 72px;
+}
+.zcall-ctrl-btn:hover {
+  background: transparent;
+}
+.zcall-ctrl-btn > span {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: inline-grid;
+  place-items: center;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.zcall-ctrl-btn:hover > span {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.24);
+}
+.zcall-ctrl-btn small {
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.zcall-ctrl-btn.is-muted > span {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+.zcall-ctrl-btn.is-on-blue > span {
+  background: #0ea5e9;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.36);
+}
+.zcall-ctrl-btn.is-on-teal > span {
+  background: #10b981;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.36);
+}
+.zcall-ctrl-btn.is-on-ai > span {
+  background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(139, 92, 246, 0.42);
+}
+.zcall-ctrl-btn.is-end > span {
+  background: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.45);
+}
+.zcall-ctrl-btn.is-end:hover > span {
+  background: #dc2626;
+}
+
+/* Group Call AI Summary Side Panel */
+.zcall-ai-side {
+  width: 340px;
+  flex-shrink: 0;
+  background: #0f1e33;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  animation: smPanelSlideRight 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zcall-ai-head {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.zcall-ai-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  margin: 0 0 3px;
+  color: #7dd3fc;
+}
+.zcall-ai-head small {
+  color: #94a3b8;
+  font-size: 11.5px;
+}
+.zcall-ai-rec-bar {
+  padding: 12px 14px 8px;
+}
+.zcall-speech-btn {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.14);
+  color: #bae6fd;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.zcall-speech-btn.is-recording {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fecaca;
+}
+.zcall-speech-btn.is-recording svg {
+  animation: smRecPulse 1.2s infinite;
+}
+.zcall-speech-note {
+  color: #94a3b8;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.zcall-transcript-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+.zcall-transcript-empty {
+  margin: auto;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12.5px;
+  padding: 18px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.zcall-transcript-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.zcall-transcript-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.zcall-transcript-meta b {
+  color: #7dd3fc;
+}
+.zcall-transcript-meta time {
+  color: #94a3b8;
+}
+.zcall-transcript-item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+.zcall-note-form {
+  flex-direction: row;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.zcall-note-form input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 12.5px;
+}
+.zcall-note-form input::placeholder {
+  color: #94a3b8;
+}
+.zcall-note-form button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  border: 0;
+  background: #0ea5e9;
+  color: #ffffff;
+}
+.zcall-summary-ok {
+  margin: 0 14px 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zcall-summarize-btn {
+  margin: 0 14px 14px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Minimized Floating Call Pill */
+.zcall-mini-pill {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 88;
+  background: linear-gradient(135deg, #0b192c 0%, #143258 100%);
+  color: #ffffff;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 999px;
+  padding: 8px 12px 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(3, 20, 45, 0.4);
+  animation: smSpringPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zcall-mini-info {
+  display: flex;
+  flex-direction: column;
+  max-width: 180px;
+}
+.zcall-mini-info b {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zcall-mini-info small {
+  color: #93c5fd;
+  font-size: 11px;
+}
+.zcall-mini-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.zcall-mini-btn.is-off {
+  background: rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+.zcall-mini-btn.is-end {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* ---------- 7. Right-Corner Slide-In & Whoosh-Out Toast Stack ---------- */
+@keyframes smToastEnterRight {
+  0% {
+    opacity: 0;
+    transform: translateX(118%) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(-5px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes smToastWhooshOut {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1) scaleY(1);
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(-12px) scaleX(0.98) scaleY(1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(145%) scaleX(1.08) scaleY(0.9);
+  }
+}
+
+@keyframes smToastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.ztoast-stack {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  max-width: min(390px, calc(100vw - 32px));
+}
+
+.ztoast-item {
+  position: relative;
+  pointer-events: auto;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 260px;
+  max-width: 100%;
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #dbe4ef;
+  border-left: 4px solid #10b981;
+  color: var(--z-text-main);
+  box-shadow: 0 12px 30px rgba(3, 45, 96, 0.16);
+  backdrop-filter: blur(8px);
+  animation: smToastEnterRight 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.ztoast-item.is-info {
+  border-left-color: var(--z-blue);
+}
+.ztoast-item.is-error {
+  border-left-color: #ef4444;
+  background: #fff9f9;
+  border-color: #fecaca;
+}
+
+.ztoast-item.is-leaving {
+  animation: smToastWhooshOut 0.26s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+
+.ztoast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #10b981;
+}
+.ztoast-item.is-info .ztoast-icon {
+  color: var(--z-blue);
+}
+.ztoast-item.is-error .ztoast-icon {
+  color: #dc2626;
+}
+
+.ztoast-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.ztoast-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+.ztoast-close:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.ztoast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #10b981, #0ea5e9);
+  transform-origin: left center;
+  animation: smToastProgress linear forwards;
+}
+.ztoast-item.is-error .ztoast-progress {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+.ztoast-item:hover .ztoast-progress {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

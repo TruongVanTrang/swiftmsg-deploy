@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="swiftSky" x1="6" y1="58" x2="58" y2="6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="52%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="swiftWing" x1="20" y1="46" x2="52" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#swiftSky)" />
+  <!-- Geometric speed streaks pointing diagonally up-right -->
+  <path d="M11 45L19 37" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2.8" stroke-linecap="round" />
+  <path d="M15 51L21.5 44.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" />
+  <!-- Upper sharp geometric paper-plane wing -->
+  <path d="M12 28.5L53 12L31.5 34.5L12 28.5Z" fill="#FFFFFF" />
+  <!-- Lower paper-plane wing with lightning fold -->
+  <path d="M53 12L39.5 52L30.5 39.5L53 12Z" fill="url(#swiftWing)" />
+  <!-- Geometric lightning-bolt keel accent -->
+  <path d="M27.5 33.5L47.5 16.5L31.5 39.5L26 48L27.5 33.5Z" fill="#0369A1" fill-opacity="0.32" />
+</svg>

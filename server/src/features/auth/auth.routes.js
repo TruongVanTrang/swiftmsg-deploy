@@ -14,6 +14,7 @@ import {
   User,
   Session,
   EmailVerification,
+  PasswordReset,
   OAuthIdentity,
 } from "../../models.js";
 import { requireAuth } from "../../shared/middleware/auth.js";
@@ -38,6 +39,12 @@ const otpHash = (email, code) =>
   createHmac("sha256", process.env.OTP_SECRET || process.env.JWT_SECRET)
     .update(email + ":" + code)
     .digest("hex");
+const maskEmail = (email) => {
+  const [local = "", domain = ""] = String(email).split("@");
+  if (!domain) return email;
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}***@${domain}`;
+};
 const publicUser = (u) => ({
   _id: u._id,
   phone: u.phone,
@@ -355,19 +362,25 @@ export function createAuthRouter({
     }
     const existingUser = await User.findOne({ email: payload.email });
     if (existingUser) {
-      if (!existingUser.emailVerifiedAt || payload.email_verified !== true)
+      if (payload.email_verified !== true)
         fail(
-          409,
-          "Email này đã có tài khoản. Hãy đăng nhập rồi liên kết Google trong phần Tài khoản.",
+          401,
+          "Email Google chưa được xác minh. Vui lòng dùng tài khoản Google hợp lệ.",
         );
-      await OAuthIdentity.updateOne(
-        { provider: "google", providerSubject: payload.sub },
+      if (!existingUser.emailVerifiedAt) {
+        existingUser.emailVerifiedAt = new Date();
+        await existingUser.save();
+      }
+      await OAuthIdentity.findOneAndUpdate(
+        { userId: existingUser._id, provider: "google" },
         {
+          $set: {
+            providerSubject: payload.sub,
+            providerEmail: payload.email,
+          },
           $setOnInsert: {
             userId: existingUser._id,
             provider: "google",
-            providerSubject: payload.sub,
-            providerEmail: payload.email,
           },
         },
         { upsert: true },
@@ -489,6 +502,241 @@ export function createAuthRouter({
       user: publicUser(user),
     });
   });
+  router.post("/password-resets", otpLimit, async (req, res) => {
+    const raw =
+      typeof req.body?.identifier === "string"
+        ? req.body.identifier.trim()
+        : typeof req.body?.email === "string"
+          ? req.body.email.trim()
+          : typeof req.body?.phone === "string"
+            ? req.body.phone.trim()
+            : "";
+    if (!raw)
+      fail(422, "Vui lòng nhập số điện thoại hoặc email", {
+        identifier: "Nhập số điện thoại hoặc email đã đăng ký",
+      });
+
+    let user;
+    if (raw.includes("@")) {
+      const email = emailValue(raw);
+      user = await User.findOne({ email }).select("_id email phone").lean();
+    } else {
+      let phone;
+      try {
+        phone = phoneValue(raw);
+      } catch {
+        fail(422, "Số điện thoại hoặc email không hợp lệ", {
+          identifier: "Nhập số điện thoại Việt Nam (10 số) hoặc email hợp lệ",
+        });
+      }
+      user = await User.findOne({ phone }).select("_id email phone").lean();
+    }
+
+    if (!user)
+      fail(404, "Không tìm thấy tài khoản với số điện thoại hoặc email này", {
+        identifier: "Kiểm tra lại thông tin tài khoản",
+      });
+
+    const now = new Date();
+    const previous = await PasswordReset.findOne({ userId: user._id });
+    const freshWindow =
+      !previous?.windowStartedAt || now - previous.windowStartedAt >= 3600000;
+    if (previous?.lastSentAt && now - previous.lastSentAt < 60000) {
+      res.set(
+        "Retry-After",
+        String(Math.ceil((60000 - (now - previous.lastSentAt)) / 1000)),
+      );
+      fail(429, "Vui lòng chờ 60 giây trước khi gửi lại mã");
+    }
+    if (!freshWindow && previous.resendCount >= 5)
+      fail(429, "Tài khoản này đã đạt giới hạn 5 mã mỗi giờ");
+
+    const code = String(randomInt(0, 1000000)).padStart(6, "0");
+    let challenge;
+    try {
+      challenge = await PasswordReset.findOneAndUpdate(
+        {
+          userId: user._id,
+          $or: [
+            { lastSentAt: { $lte: new Date(now - 60000) } },
+            { lastSentAt: { $exists: false } },
+          ],
+        },
+        {
+          $set: {
+            email: user.email,
+            codeHash: otpHash("reset:" + user.email, code),
+            codeExpiresAt: new Date(+now + 300000),
+            lastSentAt: now,
+            attemptCount: 0,
+            windowStartedAt: freshWindow ? now : previous.windowStartedAt,
+            resendCount: freshWindow ? 1 : previous.resendCount + 1,
+            expiresAt: new Date(+now + 3600000),
+          },
+          $unset: {
+            verifiedAt: 1,
+            resetTokenHash: 1,
+            proofExpiresAt: 1,
+            consumedAt: 1,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+    } catch (e) {
+      if (e.code === 11000)
+        fail(429, "Một yêu cầu khác đang gửi mã. Vui lòng chờ rồi thử lại.");
+      throw e;
+    }
+
+    try {
+      await sendEmail({ to: user.email, code, purpose: "password-reset" });
+    } catch (e) {
+      await PasswordReset.updateOne(
+        { _id: challenge._id, lastSentAt: now },
+        { $set: { codeExpiresAt: new Date(0) } },
+      );
+      throw e;
+    }
+
+    res.status(201).json({
+      resetId: challenge._id,
+      maskedEmail: maskEmail(user.email),
+      expiresIn: 300,
+      resendAfter: 60,
+      message: "Mã xác minh đặt lại mật khẩu đã được gửi đến email của bạn",
+    });
+  });
+
+  router.post(
+    "/password-resets/:id/confirmations",
+    loginLimit,
+    async (req, res) => {
+      if (!mongoose.isObjectIdOrHexString(req.params.id))
+        fail(422, "Yêu cầu đặt lại mật khẩu không hợp lệ");
+      if (typeof req.body.code !== "string" || !/^\d{6}$/.test(req.body.code))
+        fail(422, "Nhập mã OTP gồm 6 chữ số", { code: "OTP phải có 6 chữ số" });
+
+      const now = new Date();
+      const challenge = await PasswordReset.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          verifiedAt: null,
+          consumedAt: null,
+          codeExpiresAt: { $gt: now },
+          attemptCount: { $lt: 5 },
+        },
+        { $inc: { attemptCount: 1 } },
+        { returnDocument: "after" },
+      ).select("+codeHash");
+
+      if (!challenge)
+        fail(
+          422,
+          "Mã không hợp lệ, hết hạn hoặc đã vượt số lần thử. Vui lòng gửi mã mới.",
+        );
+
+      const expected = Buffer.from(challenge.codeHash, "hex"),
+        actual = Buffer.from(
+          otpHash("reset:" + challenge.email, req.body.code),
+          "hex",
+        );
+      if (
+        expected.length !== actual.length ||
+        !timingSafeEqual(expected, actual)
+      )
+        fail(422, "Mã xác minh không đúng", {
+          code: "Kiểm tra lại mã 6 chữ số trong email",
+        });
+
+      const resetToken = randomBytes(48).toString("hex");
+      const verified = await PasswordReset.findOneAndUpdate(
+        { _id: challenge._id, verifiedAt: null, codeHash: challenge.codeHash },
+        {
+          $set: {
+            verifiedAt: now,
+            resetTokenHash: hash(resetToken),
+            proofExpiresAt: new Date(+now + 900000),
+            expiresAt: new Date(Math.max(+challenge.expiresAt, +now + 900000)),
+          },
+        },
+        { returnDocument: "after" },
+      );
+      if (!verified)
+        fail(409, "Mã đã được xác nhận trước đó. Vui lòng bắt đầu lại.");
+
+      res.status(201).json({
+        resetToken,
+        maskedEmail: maskEmail(challenge.email),
+        expiresIn: 900,
+      });
+    },
+  );
+
+  router.post(
+    "/password-resets/:id/completions",
+    loginLimit,
+    async (req, res) => {
+      if (!mongoose.isObjectIdOrHexString(req.params.id))
+        fail(422, "Yêu cầu đặt lại mật khẩu không hợp lệ");
+      const rawToken = req.body?.resetToken;
+      if (typeof rawToken !== "string" || rawToken.length !== 96)
+        fail(422, "Phiên xác minh đặt lại mật khẩu không hợp lệ");
+      const password = passwordValue(
+        req.body?.password,
+        req.body?.confirmPassword,
+      );
+      const passwordHash = await bcrypt.hash(password, 12);
+      const now = new Date();
+      let targetUserId;
+
+      await mongoose.connection.transaction(async (session) => {
+        const proof = await PasswordReset.findOneAndUpdate(
+          {
+            _id: req.params.id,
+            resetTokenHash: hash(rawToken),
+            verifiedAt: { $ne: null },
+            consumedAt: null,
+            proofExpiresAt: { $gt: now },
+          },
+          { $set: { consumedAt: now } },
+          { returnDocument: "after", session },
+        );
+        if (!proof)
+          fail(
+            422,
+            "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng gửi mã mới.",
+          );
+
+        const updatedUser = await User.findByIdAndUpdate(
+          proof.userId,
+          { $set: { passwordHash } },
+          { returnDocument: "after", session },
+        );
+        if (!updatedUser) fail(404, "Tài khoản không tồn tại");
+        targetUserId = String(updatedUser._id);
+
+        // Thu hồi toàn bộ phiên đăng nhập cũ để bảo vệ tài khoản sau khi đổi mật khẩu
+        await Session.updateMany(
+          { userId: updatedUser._id, revokedAt: null },
+          { $set: { revokedAt: now } },
+          { session },
+        );
+      });
+
+      const sockets = await req.app.get("io")?.fetchSockets?.();
+      for (const socket of sockets || []) {
+        if (String(socket.data.userId) === targetUserId) {
+          socket.disconnect(true);
+        }
+      }
+
+      res.json({
+        message:
+          "Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.",
+      });
+    },
+  );
+
   router.delete("/sessions/current", requireAuth, async (req, res) => {
     await Session.updateOne(
       { _id: req.sessionId },

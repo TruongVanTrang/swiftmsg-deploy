@@ -1,5 +1,5 @@
 import path from "node:path";
-import { inflateRawSync } from "node:zlib";
+import { inflateRawSync, inflateSync } from "node:zlib";
 import { Attachment, Conversation, DocumentChunk } from "../../models.js";
 import { storage } from "../../infrastructure/storage.service.js";
 import { normalizeVietnamese } from "../../shared/text.js";
@@ -69,6 +69,54 @@ function extractDocxText(buffer) {
     .trim();
 }
 
+function decodePdfString(raw) {
+  return raw
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\t/g, "\t")
+    .replace(/\\\(/g, "(")
+    .replace(/\\\)/g, ")")
+    .replace(/\\\\/g, "\\");
+}
+
+function extractPdfTextFromStream(str) {
+  const pieces = [];
+  const tjMatches = str.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g);
+  for (const m of tjMatches) pieces.push(decodePdfString(m[1]));
+  const tjArrayMatches = str.matchAll(/\[([\s\S]*?)\]\s*TJ/g);
+  for (const m of tjArrayMatches) {
+    const inner = [];
+    for (const s of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g)) {
+      inner.push(decodePdfString(s[1]));
+    }
+    if (inner.length) pieces.push(inner.join(""));
+  }
+  return pieces.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function extractPdfText(buffer) {
+  const latin = buffer.toString("latin1");
+  const texts = [];
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match;
+  while ((match = streamRegex.exec(latin)) !== null) {
+    const rawBytes = Buffer.from(match[1], "latin1");
+    let decoded = "";
+    try {
+      decoded = inflateSync(rawBytes).toString("latin1");
+    } catch {
+      decoded = match[1];
+    }
+    const text = extractPdfTextFromStream(decoded);
+    if (text) texts.push(text);
+  }
+  if (!texts.length) {
+    const fallback = extractPdfTextFromStream(latin);
+    if (fallback) texts.push(fallback);
+  }
+  return texts.join("\n").trim();
+}
+
 export function extractDocumentText(buffer, { originalName = "", mimeType = "" }) {
   const ext = path.extname(originalName).toLowerCase();
   if (TEXT_EXTENSIONS.has(ext) || TEXT_MIMES.has(mimeType)) {
@@ -80,6 +128,9 @@ export function extractDocumentText(buffer, { originalName = "", mimeType = "" }
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ) {
     return extractDocxText(buffer);
+  }
+  if (ext === ".pdf" || mimeType === "application/pdf") {
+    return extractPdfText(buffer);
   }
   return null;
 }
@@ -131,7 +182,7 @@ export async function indexGroupDocument({ groupId, fileId, messageId }) {
     if (extracted === null) {
       file.aiIndexStatus = "failed";
       file.aiIndexError =
-        "Định dạng chưa hỗ trợ trích xuất văn bản tự động (hỗ trợ .txt, .md, .csv, .json, .docx)";
+        "Định dạng chưa hỗ trợ trích xuất văn bản tự động (hỗ trợ .txt, .md, .csv, .json, .docx, .pdf)";
       file.aiChunkCount = 0;
       await file.save();
       return { status: "failed", reason: file.aiIndexError };

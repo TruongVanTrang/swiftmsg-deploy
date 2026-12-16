@@ -42,8 +42,12 @@ router.get("/conversations/:id/messages", async (req, res) => {
     })
       .sort({ seq: -1 })
       .limit(100)
-      .populate("senderId", "displayName")
-      .populate("replyToId", "content recalledAt");
+      .populate("senderId", "displayName avatarKey")
+      .populate({
+        path: "replyToId",
+        select: "content recalledAt type senderId",
+        populate: { path: "senderId", select: "displayName" },
+      });
     const matched = candidates
       .filter((m) => {
         const norm = m.normalizedContent || normalizeVietnamese(m.content);
@@ -58,8 +62,12 @@ router.get("/conversations/:id/messages", async (req, res) => {
       await Message.find(query)
         .sort({ seq: -1 })
         .limit(50)
-        .populate("senderId", "displayName")
-        .populate("replyToId", "content recalledAt")
+        .populate("senderId", "displayName avatarKey")
+        .populate({
+          path: "replyToId",
+          select: "content recalledAt type senderId",
+          populate: { path: "senderId", select: "displayName" },
+        })
     ).reverse(),
   );
 });
@@ -96,6 +104,15 @@ router.post("/conversations/:id/messages", async (req, res, next) => {
     )
       fail(422, "Invalid reply");
     const content = req.body.content.trim();
+    const mentions = Array.isArray(req.body.mentions)
+      ? [
+          ...new Set(
+            req.body.mentions.filter(
+              (id) => typeof id === "string" && mongoose.isObjectIdOrHexString(id),
+            ),
+          ),
+        ].slice(0, 30)
+      : [];
     [msg] = await Message.create(
       [
         {
@@ -106,6 +123,7 @@ router.post("/conversations/:id/messages", async (req, res, next) => {
           normalizedContent: normalizeVietnamese(content),
           clientMessageId: req.body.clientMessageId,
           replyToId: req.body.replyToId,
+          ...(mentions.length ? { mentions } : {}),
         },
       ],
       { session, ordered: true },
@@ -187,6 +205,37 @@ router.delete("/messages/:id/pin", async (req, res) => {
   res.sendStatus(204);
 });
 
+const ALLOWED_REACTIONS = new Set(["👍", "❤️", "😂", "😮", "😢", "😡"]);
+
+router.put("/messages/:id/reactions", async (req, res) => {
+  const m = await Message.findById(req.params.id);
+  if (!m || m.recalledAt) fail(404, "Message not found");
+  await membership(m.conversationId, req.user._id);
+  const emoji = typeof req.body?.emoji === "string" ? req.body.emoji.trim() : "";
+  if (!ALLOWED_REACTIONS.has(emoji)) {
+    fail(422, "Biểu cảm không được hỗ trợ");
+  }
+  const existingIdx = (m.reactions || []).findIndex(
+    (r) => same(r.userId, req.user._id) && r.emoji === emoji,
+  );
+  if (existingIdx >= 0) {
+    m.reactions.splice(existingIdx, 1);
+  } else {
+    // Mỗi người dùng giữ tối đa 1 cảm xúc gần nhất trên mỗi tin nhắn (hoặc đổi cảm xúc kiểu Zalo)
+    const prevIdx = (m.reactions || []).findIndex((r) =>
+      same(r.userId, req.user._id),
+    );
+    if (prevIdx >= 0) {
+      m.reactions[prevIdx].emoji = emoji;
+    } else {
+      m.reactions.push({ emoji, userId: req.user._id });
+    }
+  }
+  await m.save();
+  await notify(req, m.conversationId, "message.updated", m);
+  res.json(m);
+});
+
 router.post("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
   let msg;
@@ -238,11 +287,21 @@ router.post("/conversations/:id/messages", async (req, res) => {
     );
   });
   if (shouldIndexFileId) {
-    enqueueDocumentIndex({
-      groupId: req.params.id,
-      fileId: shouldIndexFileId,
-      messageId: msg._id,
-    }).catch(async () => {
+    enqueueDocumentIndex(
+      {
+        groupId: req.params.id,
+        fileId: shouldIndexFileId,
+        messageId: msg._id,
+      },
+      {
+        onIndexed: ({ groupId, fileId, result }) =>
+          notify(req, groupId, "ai.document.indexed", {
+            groupId,
+            fileId,
+            status: result?.status || "ready",
+          }),
+      },
+    ).catch(async () => {
       await Attachment.updateOne(
         { _id: shouldIndexFileId, aiIndexStatus: "pending" },
         {

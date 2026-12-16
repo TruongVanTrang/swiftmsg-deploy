@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Sparkles,
   X,
@@ -11,8 +11,11 @@ import {
   RotateCw,
   Send,
   ExternalLink,
+  Cpu,
 } from "lucide-react";
 import { api } from "../../shared/api";
+import { socket } from "../../shared/socket";
+import { pushToast } from "../../shared/toastBus";
 
 const INDEX_META = {
   ready: { label: "Sẵn sàng", className: "is-ready", icon: CheckCircle2 },
@@ -28,10 +31,18 @@ const TAB_TO_KIND = {
   qa: "document_ask",
 };
 
+const LLM_LABEL = {
+  gemini: "Gemini AI",
+  openai: "OpenAI",
+  extractive: "Trích xuất nội bộ",
+  custom: "Tùy chỉnh",
+};
+
 export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
   const [tab, setTab] = useState("summary");
   const [docs, setDocs] = useState([]);
   const [history, setHistory] = useState([]);
+  const [aiStatus, setAiStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [question, setQuestion] = useState("");
@@ -40,46 +51,60 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
 
   const groupId = group?._id;
 
-  const reloadAll = async () => {
+  const reloadAll = useCallback(async () => {
     if (!groupId) return;
     setLoading(true);
     setError("");
     try {
-      const [docRows, reqRows] = await Promise.all([
+      const [docRows, reqRows, statusRes] = await Promise.all([
         api.get(`/groups/${groupId}/ai/documents`),
         api.get(`/groups/${groupId}/ai/requests`),
+        api.get(`/groups/${groupId}/ai/status`).catch(() => null),
       ]);
       setDocs(docRows);
       setHistory(reqRows);
+      if (statusRes) setAiStatus(statusRes);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [groupId]);
 
   useEffect(() => {
     if (!groupId) return;
     let cancelled = false;
-    Promise.all([
-      api.get(`/groups/${groupId}/ai/documents`),
-      api.get(`/groups/${groupId}/ai/requests`),
-    ])
-      .then(([docRows, reqRows]) => {
-        if (!cancelled) {
-          setDocs(docRows);
-          setHistory(reqRows);
-          setError("");
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const fetchAll = () =>
+      Promise.all([
+        api.get(`/groups/${groupId}/ai/documents`),
+        api.get(`/groups/${groupId}/ai/requests`),
+        api.get(`/groups/${groupId}/ai/status`).catch(() => null),
+      ])
+        .then(([docRows, reqRows, statusRes]) => {
+          if (!cancelled) {
+            setDocs(docRows);
+            setHistory(reqRows);
+            if (statusRes) setAiStatus(statusRes);
+            setError("");
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+
+    fetchAll();
+    const onIndexed = (payload) => {
+      if (String(payload?.groupId) === String(groupId)) {
+        fetchAll();
+      }
+    };
+    socket.on("ai.document.indexed", onIndexed);
     return () => {
       cancelled = true;
+      socket.off("ai.document.indexed", onIndexed);
     };
   }, [groupId]);
 
@@ -88,7 +113,9 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
     setError("");
     try {
       await api.post(`/groups/${groupId}/ai/documents/${fileId}/reindex`);
+      pushToast("Đã yêu cầu lập chỉ mục lại tài liệu", "success");
       await reloadAll();
+      setTimeout(() => reloadAll(), 700);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -144,12 +171,22 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
     : [];
 
   return (
-    <aside className="info ai-panel" aria-label="Bảng AI nhóm">
+    <aside className="info ai-panel zai-panel" aria-label="Bảng AI nhóm">
       <div className="info-title">
-        <h3 className="ai-panel-heading">
-          <Sparkles size={17} />
-          Trợ lý AI nhóm
-        </h3>
+        <div className="zai-title-col">
+          <h3 className="ai-panel-heading">
+            <Sparkles size={17} />
+            Trợ lý AI nhóm
+          </h3>
+          {aiStatus && (
+            <small className="zai-mode-pill">
+              <Cpu size={11} />
+              {LLM_LABEL[aiStatus.llmMode] || aiStatus.llmMode}
+              {" · "}
+              {aiStatus.workerMode === "bullmq" ? "Redis Worker" : "Xử lý nội bộ"}
+            </small>
+          )}
+        </div>
         <button
           type="button"
           className="icon-button"
@@ -216,8 +253,8 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
               <FileText size={22} />
               <p>
                 Chưa có tài liệu nào trong nhóm. Hãy gửi tệp <code>.txt</code>,{" "}
-                <code>.md</code>, <code>.csv</code>, <code>.json</code> hoặc{" "}
-                <code>.docx</code> để AI tự động chia đoạn.
+                <code>.md</code>, <code>.csv</code>, <code>.json</code>,{" "}
+                <code>.docx</code> hoặc <code>.pdf</code> để AI tự động chia đoạn.
               </p>
             </div>
           ) : (

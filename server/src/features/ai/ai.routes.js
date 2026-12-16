@@ -5,12 +5,17 @@ import {
   AiRequest,
   Message,
 } from "../../models.js";
-import { fail, membership } from "../../shared/chat-access.js";
+import { fail, membership, notify } from "../../shared/chat-access.js";
 import { enqueueDocumentIndex } from "./ai.queue.js";
+import { getLlmMode } from "./llm.service.js";
+import { checkRedisHealth } from "../../infrastructure/redis.js";
+import { storage } from "../../infrastructure/storage.service.js";
 import {
   summarizeUnreadMessages,
   searchGroupDecisions,
   askGroupDocuments,
+  chatWithGroupAi,
+  summarizeGroupCall,
 } from "./ai.service.js";
 
 export const router = Router();
@@ -26,6 +31,17 @@ async function requireAiGroup(groupId, userId) {
   }
   return group;
 }
+
+router.get("/groups/:id/ai/status", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const redis = await checkRedisHealth();
+  res.json({
+    llmMode: getLlmMode(),
+    workerMode: redis === "connected" ? "bullmq" : "inline",
+    redis,
+    storage: storage.getDriver(),
+  });
+});
 
 router.get("/groups/:id/ai/documents", async (req, res) => {
   await requireAiGroup(req.params.id, req.user._id);
@@ -77,11 +93,21 @@ router.post("/groups/:id/ai/documents/:fileId/reindex", async (req, res) => {
   await file.save();
 
   try {
-    await enqueueDocumentIndex({
-      groupId: req.params.id,
-      fileId: file._id,
-      messageId: file.messageId,
-    });
+    await enqueueDocumentIndex(
+      {
+        groupId: req.params.id,
+        fileId: file._id,
+        messageId: file.messageId,
+      },
+      {
+        onIndexed: ({ groupId, fileId, result }) =>
+          notify(req, groupId, "ai.document.indexed", {
+            groupId,
+            fileId,
+            status: result?.status || "ready",
+          }),
+      },
+    );
   } catch {
     file.aiIndexStatus = "failed";
     file.aiIndexError = "Không thể kết nối hàng đợi AI (Redis)";
@@ -144,5 +170,48 @@ router.post("/groups/:id/ai/documents/ask", async (req, res) => {
     userId: req.user._id,
     question,
   });
+  res.status(201).json(output);
+});
+
+router.post("/groups/:id/ai/chat", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const question =
+    typeof req.body?.question === "string" ? req.body.question.trim() : "";
+  const attachmentId =
+    typeof req.body?.attachmentId === "string" ? req.body.attachmentId : null;
+  if (!question && !attachmentId) {
+    fail(422, "Vui lòng nhập câu hỏi hoặc đính kèm tệp để AI trả lời");
+  }
+  if (question.length > 1000) {
+    fail(422, "Câu hỏi tối đa 1000 ký tự");
+  }
+  const output = await chatWithGroupAi({
+    groupId: req.params.id,
+    userId: req.user._id,
+    question,
+    attachmentId,
+  });
+  await notify(req, req.params.id, "message.created", output.message);
+  res.status(201).json(output);
+});
+
+router.post("/groups/:id/ai/call-summary", async (req, res) => {
+  await membership(req.params.id, req.user._id);
+  const group = await Conversation.findById(req.params.id).lean();
+  if (!group || group.type !== "group") {
+    fail(404, "Không tìm thấy nhóm");
+  }
+  const durationSeconds = Math.max(
+    0,
+    Math.min(86400, Number(req.body?.durationSeconds) || 0),
+  );
+  const output = await summarizeGroupCall({
+    groupId: req.params.id,
+    userId: req.user._id,
+    durationSeconds,
+    participants: req.body?.participants || [],
+    transcriptLines: req.body?.transcriptLines || [],
+  });
+  await notify(req, req.params.id, "message.created", output.message);
   res.status(201).json(output);
 });
