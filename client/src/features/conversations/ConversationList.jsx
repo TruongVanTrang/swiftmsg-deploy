@@ -7,7 +7,6 @@ import {
   MessageCircle,
   RefreshCw,
   X,
-  LoaderCircle,
   Sparkles,
   Pin,
   PinOff,
@@ -17,6 +16,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { getAvatarTone, getInitials } from "../../shared/mediaUtils";
+import { ConversationListSkeleton } from "../../shared/SwiftMsgLoader";
 
 const normalize = (value) =>
   value
@@ -193,10 +193,7 @@ export default function ConversationList({
         aria-busy={loading}
       >
         {loading && !items.length ? (
-          <div className="conversation-loading" role="status">
-            <LoaderCircle size={22} className="spin" />
-            Đang tải hội thoại…
-          </div>
+          <ConversationListSkeleton count={7} />
         ) : visible.length ? (
           visible.map((c) => {
             const tone = getAvatarTone(c._id || c.name);
@@ -218,9 +215,8 @@ export default function ConversationList({
               >
                 <button
                   type="button"
-                  className={`conversation zconv-item ${activeId === c._id ? "selected" : ""} ${
-                    c.unreadCount > 0 ? "is-unread" : ""
-                  }`}
+                  className={`conversation zconv-item ${activeId === c._id ? "selected" : ""} ${c.unreadCount > 0 ? "is-unread" : ""
+                    }`}
                   aria-current={activeId === c._id ? "true" : undefined}
                   aria-label={`${c.name}${c.unreadCount > 0 ? `, ${c.unreadCount} tin chưa đọc` : ""}`}
                   onClick={() => onSelect(c)}

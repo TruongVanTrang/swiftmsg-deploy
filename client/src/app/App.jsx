@@ -15,6 +15,7 @@ import {
   X as CloseIcon,
   WifiOff,
   ArrowDown,
+  ArrowLeft,
   Download,
   Upload,
   Check,
@@ -42,6 +43,11 @@ import { api, setAccessToken, refreshSession } from "../shared/api";
 import { socket } from "../shared/socket";
 import { ProtectedImage } from "../shared/ProtectedImage";
 import SwiftMsgLogo, { SwiftMsgMark } from "../shared/SwiftMsgLogo";
+import {
+  SwiftMsgLoader,
+  GlobalSlowLoader,
+  ChatFeedSkeleton,
+} from "../shared/SwiftMsgLoader";
 import ToastStack from "../shared/ToastStack";
 import { pushToast } from "../shared/toastBus";
 import {
@@ -67,6 +73,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState("chat");
   const [socketConnected, setSocketConnected] = useState(true);
+  const [slowDisconnect, setSlowDisconnect] = useState(false);
   const setNotice = useCallback((msg) => {
     if (msg) pushToast(msg, "success");
   }, []);
@@ -116,7 +123,9 @@ export default function App() {
   const [chatSearch, setChatSearch] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
   const [recallTarget, setRecallTarget] = useState(null);
-  const [infoOpen, setInfoOpen] = useState(true);
+  const [infoOpen, setInfoOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1320 : true,
+  );
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [imagePreview, setImagePreview] = useState(null);
   const [textDialog, setTextDialog] = useState(null);
@@ -283,13 +292,13 @@ export default function App() {
   useEffect(() => {
     refreshSession()
       .then(signed)
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, [signed]);
 
   useEffect(() => {
     if (!token) return;
-    refresh().catch(() => {});
+    refresh().catch(() => { });
     socket.auth = { token };
     socket.connect();
     const timer = setInterval(
@@ -329,7 +338,7 @@ export default function App() {
           ).length,
         );
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -382,6 +391,7 @@ export default function App() {
     const refreshList = () => refresh().catch((e) => setError(e.message));
     const connected = () => {
       setSocketConnected(true);
+      setSlowDisconnect(false);
       if (active) socket.emit("conversation.join", active._id);
       reload();
     };
@@ -1012,23 +1022,43 @@ export default function App() {
   const activeGroupOnlineCount =
     active?.type === "group"
       ? (active.members || []).filter(
-          (m) => m.userId && onlineUserIds.has(String(m.userId._id)),
-        ).length
+        (m) => m.userId && onlineUserIds.has(String(m.userId._id)),
+      ).length
       : 0;
 
-  if (loading) return <div className="center">Đang kết nối…</div>;
+  useEffect(() => {
+    if (!user || socketConnected) return;
+    const t = setTimeout(() => setSlowDisconnect(true), 2500);
+    return () => clearTimeout(t);
+  }, [user, socketConnected]);
+
+  if (loading) {
+    return (
+      <SwiftMsgLoader
+        variant="splash"
+        label="Đang khởi động SwiftMsg…"
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
   if (!user)
     return (
       <>
         <ToastStack />
+        <GlobalSlowLoader />
         <AuthPage onAuthenticated={signed} />
       </>
     );
 
   const totalUnreadAll = items.reduce((sum, c) => sum + c.unreadCount, 0);
+  const showReconnectOverlay = Boolean(!socketConnected && slowDisconnect);
+  const hasRightPanel = Boolean(
+    active &&
+    (infoOpen || (active.type === "group" && active.aiEnabled && aiPanelOpen)),
+  );
 
   return (
-    <div className="shell zshell">
+    <div className={`shell zshell ${active ? "has-active-chat" : ""}`}>
       {/* Popup Bạn bè & Tìm SĐT */}
       {friendsOpen && (
         <FriendsDialog
@@ -1375,6 +1405,20 @@ export default function App() {
       {/* Hệ thống thông báo Toast góc phải trượt vào → vụt biến mất */}
       <ToastStack />
 
+      {/* Hiệu ứng Logo SwiftMsg xoay vòng VIP khi kết nối quá lâu */}
+      <GlobalSlowLoader suppress={showReconnectOverlay} />
+      {showReconnectOverlay && (
+        <SwiftMsgLoader
+          variant="overlay"
+          label="Đang kết nối lại máy chủ…"
+          sublabel="Đường truyền thời gian thực đang bị gián đoạn — hệ thống tự động khôi phục."
+          onRetry={() => {
+            socket.connect();
+            refresh().catch(() => { });
+          }}
+        />
+      )}
+
       {/* Lightbox xem ảnh lớn */}
       {imagePreview && (
         <div className="overlay zlightbox-overlay" onClick={() => setImagePreview(null)}>
@@ -1500,10 +1544,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Thanh điều hướng bên trái kiểu Zalo PC + nhận diện SwiftMsg */}
+      {/* Thanh điều hướng bên trái chuẩn Google Chat + nhận diện SwiftMsg */}
       <nav className="navigation-rail zrail" aria-label="Điều hướng chính">
         <div className="zrail-brand" title="SwiftMsg">
-          <SwiftMsgMark size={34} variant="white" />
+          <SwiftMsgMark size={36} variant="sky" />
         </div>
         <button
           type="button"
@@ -1703,7 +1747,7 @@ export default function App() {
                     <div className="zwelcome-pill">
                       <MessageCircle size={18} />
                       <div>
-                        <b>Nhắn tin chuẩn Zalo</b>
+                        <b>Nhắn tin hiện đại &amp; siêu tốc</b>
                         <small>Cảm xúc, trả lời, ghim tin &amp; trạng thái Đã xem</small>
                       </div>
                     </div>
@@ -1757,6 +1801,21 @@ export default function App() {
                 {/* Header khung chat */}
                 <header className="zchat-header">
                   <div className="chat-heading">
+                    <button
+                      type="button"
+                      className="icon-button zmobile-back-btn"
+                      title="Quay lại danh sách"
+                      aria-label="Quay lại danh sách"
+                      onClick={() => {
+                        setActive(null);
+                        selectedConversation.current = null;
+                        activeSnapshot.current = null;
+                        setInfoOpen(false);
+                        setAiPanelOpen(false);
+                      }}
+                    >
+                      <ArrowLeft size={19} />
+                    </button>
                     <span
                       className="avatar zchat-header-avatar"
                       style={{
@@ -1810,10 +1869,9 @@ export default function App() {
                         ) : active.stranger ? (
                           "Người lạ · Chưa kết bạn"
                         ) : active.type === "group" ? (
-                          `${active.members.length} thành viên${
-                            activeGroupOnlineCount > 0
-                              ? ` · ${activeGroupOnlineCount} đang hoạt động`
-                              : ""
+                          `${active.members.length} thành viên${activeGroupOnlineCount > 0
+                            ? ` · ${activeGroupOnlineCount} đang hoạt động`
+                            : ""
                           }`
                         ) : activeOtherOnline ? (
                           <span className="zchat-status-online">● Đang hoạt động</span>
@@ -1907,6 +1965,10 @@ export default function App() {
                         >
                           <Video size={20} />
                         </button>
+                        <span
+                          className="zchat-header-divider"
+                          aria-hidden="true"
+                        />
                         <button
                           type="button"
                           className="icon-button"
@@ -2151,11 +2213,7 @@ export default function App() {
                       </button>
                     )}
 
-                    {conversationLoading && (
-                      <p className="empty" role="status">
-                        Đang tải cuộc trò chuyện…
-                      </p>
-                    )}
+                    {conversationLoading && <ChatFeedSkeleton />}
 
                     {!conversationLoading && !combinedMessages.length && (
                       <div className="zfeed-empty-card">
@@ -2361,6 +2419,18 @@ export default function App() {
               </>
             )}
           </main>
+
+          {/* Lớp phủ mờ cho ngăn phải trên màn hình <= 1280px */}
+          {hasRightPanel && (
+            <div
+              className="zdrawer-backdrop"
+              aria-hidden="true"
+              onClick={() => {
+                setInfoOpen(false);
+                setAiPanelOpen(false);
+              }}
+            />
+          )}
 
           {/* Bảng Trợ lý AI nhóm */}
           {active?.type === "group" && active.aiEnabled && aiPanelOpen && (

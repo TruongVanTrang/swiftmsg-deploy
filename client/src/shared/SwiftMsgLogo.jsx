@@ -1,4 +1,9 @@
+import { useId } from "react";
+
 export function SwiftMsgMark({ size = 44, variant = "sky", className = "" }) {
+  const uid = useId().replace(/:/g, "");
+  const markGradId = `swiftMarkGrad-${uid}`;
+  const wingGradId = `swiftWingGrad-${uid}`;
   const isLight = variant === "white";
   return (
     <svg
@@ -12,26 +17,26 @@ export function SwiftMsgMark({ size = 44, variant = "sky", className = "" }) {
     >
       <defs>
         <linearGradient
-          id="swiftMarkGrad"
+          id={markGradId}
           x1="4"
           y1="60"
           x2="60"
           y2="4"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#0077E6" />
-          <stop offset="52%" stopColor="#0EA5E9" />
-          <stop offset="100%" stopColor="#38BDF8" />
+          <stop offset="0%" stopColor="#007A3D" />
+          <stop offset="52%" stopColor="#00AC47" />
+          <stop offset="100%" stopColor="#34D399" />
         </linearGradient>
         <linearGradient
-          id="swiftWingGrad"
+          id={wingGradId}
           x1="22"
           y1="48"
           x2="52"
           y2="14"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor={isLight ? "#E0F2FE" : "#CBEBFF"} />
+          <stop offset="0%" stopColor={isLight ? "#DCFCE7" : "#D1FAE5"} />
           <stop offset="100%" stopColor="#FFFFFF" />
         </linearGradient>
       </defs>
@@ -42,7 +47,7 @@ export function SwiftMsgMark({ size = 44, variant = "sky", className = "" }) {
         width="60"
         height="60"
         rx="16"
-        fill={isLight ? "rgba(255,255,255,0.18)" : "url(#swiftMarkGrad)"}
+        fill={isLight ? "rgba(255,255,255,0.2)" : `url(#${markGradId})`}
       />
       {/* Sharp geometric speed trails */}
       <path
@@ -61,11 +66,11 @@ export function SwiftMsgMark({ size = 44, variant = "sky", className = "" }) {
       />
       {/* Paper plane + geometric lightning silhouette aiming diagonally up-right */}
       <path d="M12 28.5L53 12L31.5 34.5L12 28.5Z" fill="#FFFFFF" />
-      <path d="M53 12L39.5 52L30.5 39.5L53 12Z" fill="url(#swiftWingGrad)" />
+      <path d="M53 12L39.5 52L30.5 39.5L53 12Z" fill={`url(#${wingGradId})`} />
       {/* Dynamic lightning crease */}
       <path
         d="M27.5 33.5L48 16L31.5 39.5L25.5 48.5L27.5 33.5Z"
-        fill={isLight ? "#0284C7" : "#0369A1"}
+        fill={isLight ? "#047857" : "#065F46"}
         fillOpacity="0.34"
       />
     </svg>

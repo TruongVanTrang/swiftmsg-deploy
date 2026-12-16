@@ -14,9 +14,15 @@ import {
   Send,
   CheckCircle2,
   Radio,
+  MonitorUp,
+  MonitorOff,
+  Eye,
+  EyeOff,
+  RefreshCw,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
+import { pushToast } from "../../shared/toastBus";
 import { ProtectedImage } from "../../shared/ProtectedImage";
 import { getAvatarTone, getInitials } from "../../shared/mediaUtils";
 import { createCallAudioPipeline } from "./callAudio";
@@ -28,12 +34,34 @@ const ICE_SERVERS = {
   ],
 };
 
-function RemoteTile({ participant, stream, token }) {
+function ScreenStageVideo({ stream, muted = false }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream || null;
+    }
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted={muted}
+      className="zcall-present-video"
+    />
+  );
+}
+
+function RemoteTile({ participant, stream, token, isPresenting = false, compact = false }) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const tone = getAvatarTone(participant.userId || participant.displayName);
   const hasVideo = Boolean(
-    participant.camOn && stream?.getVideoTracks?.().some((t) => t.enabled),
+    !isPresenting &&
+      participant.camOn &&
+      stream?.getVideoTracks?.().some((t) => t.enabled),
   );
 
   useEffect(() => {
@@ -46,7 +74,11 @@ function RemoteTile({ participant, stream, token }) {
   }, [stream, hasVideo]);
 
   return (
-    <div className={`zcall-tile ${hasVideo ? "has-video" : ""}`}>
+    <div
+      className={`zcall-tile ${hasVideo ? "has-video" : ""} ${compact ? "is-compact" : ""} ${
+        isPresenting ? "is-presenter-tile" : ""
+      }`}
+    >
       {stream && <audio ref={audioRef} autoPlay playsInline />}
       {hasVideo ? (
         <video ref={videoRef} autoPlay playsInline className="zcall-tile-video" />
@@ -65,11 +97,22 @@ function RemoteTile({ participant, stream, token }) {
               />
             )}
           </span>
+          {isPresenting && (
+            <span className="zcall-presenter-pill">
+              <MonitorUp size={11} />
+              Đang trình bày
+            </span>
+          )}
         </div>
       )}
       <div className="zcall-tile-footer">
         <span className="zcall-tile-name">{participant.displayName}</span>
         <span className="zcall-tile-badges">
+          {isPresenting && (
+            <span title="Đang chia sẻ màn hình">
+              <MonitorUp size={12} />
+            </span>
+          )}
           {participant.noiseSuppression && (
             <span title="Đang bật khử tiếng ồn">
               <AudioLines size={12} />
@@ -106,6 +149,10 @@ export default function CallModal({
   const [noiseSuppression, setNoiseSuppression] = useState(
     initialNoiseSuppression,
   );
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [screenStream, setScreenStream] = useState(null);
+  const [hideSelfPreview, setHideSelfPreview] = useState(false);
+  const [isStageFullscreen, setIsStageFullscreen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [voiceLevel, setVoiceLevel] = useState(0);
@@ -129,8 +176,12 @@ export default function CallModal({
 
   const rawStreamRef = useRef(initialStream);
   const outboundStreamRef = useRef(null);
+  const screenStreamRef = useRef(null);
+  const screenSharingRef = useRef(false);
+  const camOnRef = useRef(initialCamOn);
   const audioPipelineRef = useRef(null);
   const localVideoRef = useRef(null);
+  const presentStageRef = useRef(null);
   const peersRef = useRef(new Map());
   const recognitionRef = useRef(null);
   const secondsRef = useRef(0);
@@ -207,9 +258,176 @@ export default function CallModal({
     }
     peersRef.current.clear();
     audioPipelineRef.current?.dispose?.();
+    screenStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+    screenStreamRef.current = null;
     rawStreamRef.current?.getTracks?.().forEach((t) => t.stop());
     outboundStreamRef.current?.getTracks?.().forEach((t) => t.stop());
   }, []);
+
+  const syncVideoTrackToPeers = useCallback(
+    async (nextVideoTrack) => {
+      const outbound = outboundStreamRef.current;
+      if (outbound) {
+        for (const existing of outbound.getVideoTracks()) {
+          if (existing !== nextVideoTrack) outbound.removeTrack(existing);
+        }
+        if (nextVideoTrack && !outbound.getVideoTracks().includes(nextVideoTrack)) {
+          outbound.addTrack(nextVideoTrack);
+        }
+      }
+
+      for (const [targetId, pc] of peersRef.current.entries()) {
+        try {
+          const videoSender =
+            pc.getSenders().find((s) => s.track?.kind === "video") ||
+            pc
+              .getTransceivers()
+              .find((tr) => tr.receiver?.track?.kind === "video")?.sender;
+
+          if (videoSender) {
+            await videoSender.replaceTrack(nextVideoTrack || null);
+          } else if (nextVideoTrack && outbound) {
+            pc.addTrack(nextVideoTrack, outbound);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit("call.signal", {
+              conversationId,
+              targetUserId: targetId,
+              data: { sdp: pc.localDescription },
+            });
+          }
+        } catch {
+          // ignore transient peer renegotiation error
+        }
+      }
+    },
+    [conversationId],
+  );
+
+  const stopScreenShare = useCallback(
+    async ({ silent = false } = {}) => {
+      const activeScreen = screenStreamRef.current;
+      if (activeScreen) {
+        activeScreen.getTracks().forEach((t) => {
+          t.onended = null;
+          t.stop();
+        });
+        screenStreamRef.current = null;
+      }
+      screenSharingRef.current = false;
+      setScreenSharing(false);
+      setScreenStream(null);
+      setHideSelfPreview(false);
+
+      // Khôi phục lại camera nếu trước đó người dùng đang bật cam
+      const camTrack = camOnRef.current
+        ? rawStreamRef.current
+            ?.getVideoTracks?.()
+            .find((t) => t.readyState === "live") || null
+        : null;
+      if (camTrack) camTrack.enabled = true;
+
+      await syncVideoTrackToPeers(camTrack);
+      socket.emit("call.media-state", {
+        conversationId,
+        screenSharing: false,
+      });
+      if (!silent) {
+        pushToast("Đã dừng chia sẻ màn hình", "info");
+      }
+    },
+    [conversationId, syncVideoTrackToPeers],
+  );
+
+  const startScreenShare = useCallback(async () => {
+    setCallError("");
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setCallError("Trình duyệt hiện tại không hỗ trợ chia sẻ màn hình.");
+      return;
+    }
+    let displayStream;
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          cursor: "always",
+          frameRate: { ideal: 30, max: 60 },
+        },
+        audio: true,
+      });
+    } catch (err) {
+      if (err?.name === "AbortError" || err?.name === "NotAllowedError") {
+        // Người dùng bấm Hủy trong hộp thoại chọn cửa sổ của trình duyệt
+        return;
+      }
+      try {
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: "always" },
+          audio: false,
+        });
+      } catch {
+        setCallError("Không thể bắt đầu chia sẻ màn hình.");
+        return;
+      }
+    }
+
+    const screenTrack = displayStream.getVideoTracks()[0];
+    if (!screenTrack) {
+      displayStream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
+    // Dừng luồng chia sẻ cũ nếu người dùng đang đổi sang cửa sổ/tab khác
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+    }
+
+    screenStreamRef.current = displayStream;
+    screenSharingRef.current = true;
+    setScreenStream(displayStream);
+    setScreenSharing(true);
+    setHideSelfPreview(false);
+
+    // Tự động dừng chia sẻ khi người dùng bấm nút "Stop sharing" trên thanh trình duyệt
+    screenTrack.onended = () => {
+      stopScreenShare();
+    };
+
+    await syncVideoTrackToPeers(screenTrack);
+    socket.emit("call.media-state", {
+      conversationId,
+      screenSharing: true,
+    });
+    pushToast("Bạn đang chia sẻ màn hình với mọi người", "success");
+  }, [conversationId, stopScreenShare, syncVideoTrackToPeers]);
+
+  // Theo dõi trạng thái Toàn màn hình cho sân khấu trình chiếu
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsStageFullscreen(
+        Boolean(
+          document.fullscreenElement &&
+            document.fullscreenElement === presentStageRef.current,
+        ),
+      );
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleStageFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === presentStageRef.current) {
+        await document.exitFullscreen();
+      } else if (presentStageRef.current?.requestFullscreen) {
+        await presentStageRef.current.requestFullscreen();
+      }
+    } catch {
+      // ignore fullscreen denial
+    }
+  };
 
   useEffect(() => {
     const raw = rawStreamRef.current;
@@ -227,8 +445,8 @@ export default function CallModal({
     }
     outboundStreamRef.current = outbound;
 
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = outbound;
+    if (localVideoRef.current && raw) {
+      localVideoRef.current.srcObject = raw;
     }
 
     // Đo mức âm thanh voice meter cho avatar của chính mình
@@ -374,12 +592,12 @@ export default function CallModal({
     cleanupMedia,
   ]);
 
-  // Đồng bộ gắn video preview khi bật cam hoặc phóng to/thu nhỏ
+  // Đồng bộ gắn video preview camera khi bật cam, đổi bố cục trình chiếu hoặc phóng to/thu nhỏ
   useEffect(() => {
-    if (!minimized && camOn && localVideoRef.current && outboundStreamRef.current) {
-      localVideoRef.current.srcObject = outboundStreamRef.current;
+    if (!minimized && camOn && localVideoRef.current && rawStreamRef.current) {
+      localVideoRef.current.srcObject = rawStreamRef.current;
     }
-  }, [camOn, minimized]);
+  }, [camOn, minimized, screenSharing, participants.length]);
 
   // Web Speech API (vi-VN) tự động ghi chép lời nói cho AI tóm tắt cuộc gọi nhóm
   useEffect(() => {
@@ -484,47 +702,36 @@ export default function CallModal({
   const toggleCamera = async () => {
     setCallError("");
     const next = !camOn;
-    const outbound = outboundStreamRef.current;
-    const existingVideo = outbound?.getVideoTracks?.()[0];
+    const raw = rawStreamRef.current;
+    let camTrack = raw
+      ?.getVideoTracks?.()
+      .find((t) => t.readyState === "live");
 
-    if (next && !existingVideo) {
+    if (next && !camTrack) {
       // Xin quyền bật Camera trực tiếp ngay trong cuộc gọi thoại
       try {
         const camStream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
           audio: false,
         });
-        const newTrack = camStream.getVideoTracks()[0];
-        if (newTrack && outbound) {
-          outbound.addTrack(newTrack);
-          rawStreamRef.current?.addTrack?.(newTrack);
-          for (const [targetId, pc] of peersRef.current.entries()) {
-            const sender = pc
-              .getSenders()
-              .find((s) => s.track?.kind === "video");
-            if (sender) {
-              await sender.replaceTrack(newTrack);
-            } else {
-              pc.addTrack(newTrack, outbound);
-              const offer = await pc.createOffer();
-              await pc.setLocalDescription(offer);
-              socket.emit("call.signal", {
-                conversationId,
-                targetUserId: targetId,
-                data: { sdp: pc.localDescription },
-              });
-            }
-          }
+        camTrack = camStream.getVideoTracks()[0];
+        if (camTrack && raw) {
+          raw.addTrack(camTrack);
         }
       } catch {
         setCallError("Không thể bật Camera (thiếu quyền hoặc thiết bị).");
         return;
       }
-    } else if (existingVideo) {
-      existingVideo.enabled = next;
+    } else if (camTrack) {
+      camTrack.enabled = next;
     }
 
+    camOnRef.current = next;
     setCamOn(next);
+    // Chỉ cập nhật video track gửi đi nếu hiện không chia sẻ màn hình
+    if (!screenSharingRef.current) {
+      await syncVideoTrackToPeers(next ? camTrack || null : null);
+    }
     socket.emit("call.media-state", { conversationId, camOn: next });
   };
 
@@ -595,9 +802,81 @@ export default function CallModal({
   const remotePeers = participants.filter(
     (p) => String(p.userId) !== String(user._id),
   );
+  const remotePresenter = [...remotePeers]
+    .filter((p) => p.screenSharing)
+    .sort((a, b) => (b.screenSharingAt || 0) - (a.screenSharingAt || 0))[0];
+  const activePresenter = screenSharing
+    ? {
+        isSelf: true,
+        userId: String(user._id),
+        displayName: user.displayName,
+        stream: screenStream,
+      }
+    : remotePresenter
+      ? {
+          isSelf: false,
+          userId: String(remotePresenter.userId),
+          displayName: remotePresenter.displayName,
+          stream: remoteStreams[String(remotePresenter.userId)] || null,
+        }
+      : null;
+
   const myTone = getAvatarTone(user._id || user.displayName);
 
-  // Thanh nổi thu nhỏ kiểu Zalo Call
+  const renderSelfTile = (compact = false) => (
+    <div
+      className={`zcall-tile is-self ${camOn ? "has-video" : ""} ${
+        micOn && voiceLevel > 14 ? "is-speaking" : ""
+      } ${compact ? "is-compact" : ""} ${screenSharing ? "is-presenter-tile" : ""}`}
+    >
+      {camOn ? (
+        <video
+          ref={localVideoRef}
+          autoPlay
+          playsInline
+          muted
+          className="zcall-tile-video is-mirrored"
+        />
+      ) : (
+        <div className="zcall-tile-avatar-wrap">
+          <span
+            className="zcall-tile-avatar"
+            style={{
+              background: myTone.bg,
+              color: myTone.fg,
+              boxShadow:
+                micOn && voiceLevel > 14
+                  ? `0 0 0 ${Math.min(14, 4 + voiceLevel / 8)}px rgba(52, 211, 153, 0.42)`
+                  : undefined,
+            }}
+          >
+            {getInitials(user.displayName)}
+            {user.avatarKey && (
+              <ProtectedImage
+                path={`/users/${user._id}/avatar?v=${user.avatarKey}`}
+                token={token}
+                alt={user.displayName}
+              />
+            )}
+          </span>
+        </div>
+      )}
+      <div className="zcall-tile-footer">
+        <span className="zcall-tile-name">{user.displayName} (Bạn)</span>
+        <span className="zcall-tile-badges">
+          {screenSharing && (
+            <span title="Bạn đang chia sẻ màn hình">
+              <MonitorUp size={12} />
+            </span>
+          )}
+          {noiseSuppression && <AudioLines size={12} />}
+          {micOn ? <Mic size={13} /> : <MicOff size={13} className="is-off" />}
+        </span>
+      </div>
+    </div>
+  );
+
+  // Thanh nổi thu nhỏ kiểu Google Meet / Zalo Call
   if (minimized) {
     return (
       <div className="zcall-mini-pill" role="region" aria-label="Cuộc gọi đang diễn ra">
@@ -605,7 +884,12 @@ export default function CallModal({
         <div className="zcall-mini-info">
           <b>{conversation.name}</b>
           <small>
-            {formatTimer(seconds)} · {noiseSuppression ? "Khử ồn Bật" : "Khử ồn Tắt"}
+            {formatTimer(seconds)} ·{" "}
+            {screenSharing
+              ? "Đang chia sẻ màn hình"
+              : noiseSuppression
+                ? "Khử ồn Bật"
+                : "Khử ồn Tắt"}
           </small>
         </div>
         <button
@@ -638,7 +922,11 @@ export default function CallModal({
 
   return (
     <div className="zcall-overlay" role="dialog" aria-modal="true" aria-label="Màn hình cuộc gọi">
-      <div className={`zcall-shell ${isGroup && aiNotesOpen ? "has-ai-side" : ""}`}>
+      <div
+        className={`zcall-shell ${isGroup && aiNotesOpen ? "has-ai-side" : ""} ${
+          activePresenter ? "is-presenting" : ""
+        }`}
+      >
         <div className="zcall-stage-col">
           {/* Header cuộc gọi */}
           <header className="zcall-topbar">
@@ -675,89 +963,178 @@ export default function CallModal({
 
           {callError && <div className="zcall-error-strip">{callError}</div>}
 
-          {/* Lưới Video / Avatar thành viên */}
-          <div
-            className={`zcall-grid count-${Math.min(4, Math.max(1, remotePeers.length + 1))}`}
-          >
-            {/* Ô bản thân */}
-            <div
-              className={`zcall-tile is-self ${camOn ? "has-video" : ""} ${
-                micOn && voiceLevel > 14 ? "is-speaking" : ""
-              }`}
-            >
-              {camOn ? (
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="zcall-tile-video is-mirrored"
-                />
-              ) : (
-                <div className="zcall-tile-avatar-wrap">
-                  <span
-                    className="zcall-tile-avatar"
-                    style={{
-                      background: myTone.bg,
-                      color: myTone.fg,
-                      boxShadow:
-                        micOn && voiceLevel > 14
-                          ? `0 0 0 ${Math.min(14, 4 + voiceLevel / 8)}px rgba(56, 189, 248, 0.35)`
-                          : undefined,
-                    }}
-                  >
-                    {getInitials(user.displayName)}
-                    {user.avatarKey && (
-                      <ProtectedImage
-                        path={`/users/${user._id}/avatar?v=${user.avatarKey}`}
-                        token={token}
-                        alt={user.displayName}
-                      />
-                    )}
-                  </span>
-                </div>
-              )}
-              <div className="zcall-tile-footer">
-                <span className="zcall-tile-name">{user.displayName} (Bạn)</span>
-                <span className="zcall-tile-badges">
-                  {noiseSuppression && <AudioLines size={12} />}
-                  {micOn ? <Mic size={13} /> : <MicOff size={13} className="is-off" />}
+          {/* Thanh thông báo đang trình chiếu kiểu Google Meet */}
+          {activePresenter && (
+            <div className="zcall-present-bar">
+              <div className="zcall-present-bar-left">
+                <span className="zcall-present-dot" />
+                <MonitorUp size={15} />
+                <span>
+                  {activePresenter.isSelf
+                    ? "Bạn đang chia sẻ màn hình với mọi người"
+                    : `${activePresenter.displayName} đang trình bày màn hình`}
                 </span>
               </div>
-            </div>
-
-            {/* Ô đối phương đang chờ nếu 1-1 chưa ai bắt máy */}
-            {remotePeers.length === 0 && (
-              <div className="zcall-tile is-waiting">
-                <div className="zcall-tile-avatar-wrap">
-                  <span className="zcall-tile-avatar zcall-ring-pulse">
-                    {isGroup ? (
-                      <UsersRound size={34} />
-                    ) : (
-                      getInitials(conversation.name)
-                    )}
-                  </span>
-                </div>
-                <p className="zcall-waiting-text">
-                  {isGroup
-                    ? "Đang chờ các thành viên nhóm tham gia…"
-                    : `Đang gọi cho ${conversation.name}…`}
-                </p>
+              <div className="zcall-present-bar-actions">
+                {activePresenter.isSelf ? (
+                  <>
+                    <button
+                      type="button"
+                      className="zcall-present-pill-btn"
+                      onClick={() => setHideSelfPreview((v) => !v)}
+                    >
+                      {hideSelfPreview ? <Eye size={13} /> : <EyeOff size={13} />}
+                      <span>{hideSelfPreview ? "Hiện xem trước" : "Ẩn xem trước"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="zcall-present-pill-btn"
+                      onClick={startScreenShare}
+                    >
+                      <RefreshCw size={13} />
+                      <span>Đổi cửa sổ</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="zcall-present-stop-btn"
+                      onClick={() => stopScreenShare()}
+                    >
+                      <MonitorOff size={13} />
+                      <span>Dừng chia sẻ</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="zcall-present-pill-btn"
+                    onClick={toggleStageFullscreen}
+                  >
+                    {isStageFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                    <span>{isStageFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}</span>
+                  </button>
+                )}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Các thành viên từ xa đã tham gia */}
-            {remotePeers.map((p) => (
-              <RemoteTile
-                key={p.userId}
-                participant={p}
-                stream={remoteStreams[String(p.userId)]}
-                token={token}
-              />
-            ))}
-          </div>
+          {/* Chế độ Trình chiếu Google Meet (Sân khấu chính + Dải thành viên bên phải) */}
+          {activePresenter ? (
+            <div className="zcall-present-layout">
+              <div className="zcall-present-stage" ref={presentStageRef}>
+                {activePresenter.isSelf && hideSelfPreview ? (
+                  <div className="zcall-present-hidden-card">
+                    <span className="zcall-present-hidden-icon">
+                      <MonitorUp size={28} />
+                    </span>
+                    <strong>Bạn đang chia sẻ màn hình</strong>
+                    <p>
+                      Bản xem trước đã được ẩn để tránh hiệu ứng lặp vô tận khi chia sẻ
+                      cùng cửa sổ trình duyệt.
+                    </p>
+                    <div className="zcall-present-hidden-actions">
+                      <button
+                        type="button"
+                        className="zcall-present-pill-btn"
+                        onClick={() => setHideSelfPreview(false)}
+                      >
+                        <Eye size={14} />
+                        Hiện lại bản xem trước
+                      </button>
+                      <button
+                        type="button"
+                        className="zcall-present-stop-btn"
+                        onClick={() => stopScreenShare()}
+                      >
+                        <MonitorOff size={14} />
+                        Dừng chia sẻ
+                      </button>
+                    </div>
+                  </div>
+                ) : activePresenter.stream ? (
+                  <>
+                    <ScreenStageVideo
+                      stream={activePresenter.stream}
+                      muted={activePresenter.isSelf}
+                    />
+                    <div className="zcall-present-stage-footer">
+                      <span className="zcall-present-label">
+                        <MonitorUp size={13} />
+                        {activePresenter.isSelf
+                          ? "Màn hình của bạn"
+                          : `Màn hình của ${activePresenter.displayName}`}
+                      </span>
+                      <button
+                        type="button"
+                        className="zcall-stage-fs-btn"
+                        title={isStageFullscreen ? "Thoát toàn màn hình" : "Xem toàn màn hình"}
+                        onClick={toggleStageFullscreen}
+                      >
+                        {isStageFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="zcall-present-hidden-card">
+                    <LoaderCircle size={26} className="spin" />
+                    <strong>Đang tải hình ảnh chia sẻ màn hình…</strong>
+                  </div>
+                )}
+              </div>
 
-          {/* Thanh điều khiển đáy kiểu Zalo Call */}
+              <div className="zcall-filmstrip">
+                {renderSelfTile(true)}
+                {remotePeers.map((p) => (
+                  <RemoteTile
+                    key={p.userId}
+                    participant={p}
+                    stream={remoteStreams[String(p.userId)]}
+                    token={token}
+                    isPresenting={String(p.userId) === activePresenter.userId}
+                    compact={true}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* Lưới Video / Avatar thành viên tiêu chuẩn */
+            <div
+              className={`zcall-grid count-${Math.min(4, Math.max(1, remotePeers.length + 1))}`}
+            >
+              {renderSelfTile(false)}
+
+              {/* Ô đối phương đang chờ nếu 1-1 chưa ai bắt máy */}
+              {remotePeers.length === 0 && (
+                <div className="zcall-tile is-waiting">
+                  <div className="zcall-tile-avatar-wrap">
+                    <span className="zcall-tile-avatar zcall-ring-pulse">
+                      {isGroup ? (
+                        <UsersRound size={34} />
+                      ) : (
+                        getInitials(conversation.name)
+                      )}
+                    </span>
+                  </div>
+                  <p className="zcall-waiting-text">
+                    {isGroup
+                      ? "Đang chờ các thành viên nhóm tham gia…"
+                      : `Đang gọi cho ${conversation.name}…`}
+                  </p>
+                </div>
+              )}
+
+              {/* Các thành viên từ xa đã tham gia */}
+              {remotePeers.map((p) => (
+                <RemoteTile
+                  key={p.userId}
+                  participant={p}
+                  stream={remoteStreams[String(p.userId)]}
+                  token={token}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Thanh điều khiển đáy kiểu Google Meet */}
           <div className="zcall-controls">
             <button
               type="button"
@@ -775,6 +1152,17 @@ export default function CallModal({
             >
               <span>{camOn ? <Video size={22} /> : <VideoOff size={22} />}</span>
               <small>{camOn ? "Tắt cam" : "Bật cam"}</small>
+            </button>
+
+            <button
+              type="button"
+              className={`zcall-ctrl-btn ${screenSharing ? "is-on-present" : ""}`}
+              onClick={() => (screenSharing ? stopScreenShare() : startScreenShare())}
+            >
+              <span>
+                {screenSharing ? <MonitorOff size={22} /> : <MonitorUp size={22} />}
+              </span>
+              <small>{screenSharing ? "Dừng chia sẻ" : "Chia sẻ màn hình"}</small>
             </button>
 
             <button

@@ -3,23 +3,23 @@
    ========================================================================== */
 
 :root {
-  --z-blue: #0084ff;
-  --z-blue-hover: #006ad1;
-  --z-sky: #0ea5e9;
-  --z-sky-light: #38bdf8;
-  --z-navy: #032d60;
-  --z-blue-soft: #e6f4ff;
-  --z-blue-border: #bfe0ff;
-  --z-rail-start: #0ea5e9;
-  --z-rail-end: #0072e5;
-  --z-chat-bg: #edf1f7;
-  --z-bubble-mine-bg: #e6f4ff;
-  --z-bubble-mine-border: #c5e2ff;
+  --z-blue: #00894b;
+  --z-blue-hover: #00703c;
+  --z-sky: #00ac47;
+  --z-sky-light: #34d399;
+  --z-navy: #0b2218;
+  --z-blue-soft: #e6f4ea;
+  --z-blue-border: #b7e1c4;
+  --z-rail-start: #008a47;
+  --z-rail-end: #006b37;
+  --z-chat-bg: #f1f5f2;
+  --z-bubble-mine-bg: #e2f5e8;
+  --z-bubble-mine-border: #bce4c9;
   --z-bubble-other-bg: #ffffff;
-  --z-text-main: #072244;
-  --z-text-sub: #647b96;
-  --z-border: #dce4ee;
-  --z-online: #00b87c;
+  --z-text-main: #0c261b;
+  --z-text-sub: #546e62;
+  --z-border: #dce6e0;
+  --z-online: #00c853;
   --z-danger: #dc2626;
 }
 
@@ -400,9 +400,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 18px;
-  background: #f0f6ff;
-  border-bottom: 1px solid #d5e5ff;
-  color: #1e3a8a;
+  background: #edf7f0;
+  border-bottom: 1px solid #cce8d5;
+  color: #0b4c2e;
   font-size: 13px;
   flex-shrink: 0;
 }
@@ -424,8 +424,8 @@
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #e6f4ea;
+  color: #00703c;
 }
 
 /* ---------- Compact Pinned Messages Bar (Zalo Style) ---------- */
@@ -543,7 +543,7 @@
 .zdrop-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 104, 255, 0.1);
+  background: rgba(0, 137, 75, 0.1);
   backdrop-filter: blur(2px);
   z-index: 25;
   display: grid;
@@ -561,7 +561,7 @@
   align-items: center;
   gap: 8px;
   color: var(--z-blue);
-  box-shadow: 0 12px 32px rgba(0, 104, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 137, 75, 0.16);
 }
 .zdrop-box strong {
   font-size: 16px;
@@ -584,8 +584,8 @@
   flex-direction: column;
   gap: 2px;
   background:
-    radial-gradient(circle at 12% 18%, rgba(0, 104, 255, 0.035), transparent 36%),
-    radial-gradient(circle at 88% 82%, rgba(0, 163, 137, 0.035), transparent 38%),
+    radial-gradient(circle at 12% 18%, rgba(0, 172, 71, 0.045), transparent 36%),
+    radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.045), transparent 38%),
     var(--z-chat-bg);
 }
 
@@ -776,7 +776,7 @@
   background: var(--z-bubble-mine-bg);
   color: var(--z-text-main);
   border-color: var(--z-bubble-mine-border);
-  box-shadow: 0 1px 2px rgba(0, 104, 255, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 137, 75, 0.08);
 }
 
 /* Dynamic cluster corner radii */
@@ -831,15 +831,15 @@
   margin-bottom: 6px;
   border: 0;
   border-radius: 7px;
-  background: rgba(0, 104, 255, 0.07);
+  background: rgba(0, 137, 75, 0.07);
   text-align: left;
   cursor: pointer;
 }
 .zmsg-bubble.mine .zmsg-reply-quote {
-  background: rgba(0, 104, 255, 0.1);
+  background: rgba(0, 137, 75, 0.11);
 }
 .zmsg-reply-quote:hover {
-  background: rgba(0, 104, 255, 0.14);
+  background: rgba(0, 137, 75, 0.16);
 }
 .zmsg-reply-bar {
   width: 3px;
@@ -883,7 +883,7 @@
 }
 .zmsg-mention {
   color: var(--z-blue);
-  background: rgba(0, 104, 255, 0.12);
+  background: rgba(0, 137, 75, 0.13);
   font-weight: 600;
   padding: 0 4px;
   border-radius: 4px;
@@ -1135,7 +1135,7 @@
 }
 .zmsg-reaction-pill.is-mine {
   border-color: var(--z-blue);
-  background: #f0f6ff;
+  background: #e6f4ea;
   color: var(--z-blue);
 }
 .zmsg-reaction-pill b {
@@ -1178,7 +1178,7 @@
   font-weight: 600;
 }
 .zmsg-status-pill.is-seen {
-  background: rgba(0, 104, 255, 0.14);
+  background: rgba(0, 137, 75, 0.14);
   color: var(--z-blue);
 }
 .zmsg-seen-avatars {
@@ -1339,8 +1339,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: #f0f6ff;
-  border-bottom: 1px solid #d5e5ff;
+  background: #edf7f0;
+  border-bottom: 1px solid #cce8d5;
 }
 .zcomposer-preview-thumb {
   width: 52px;
@@ -1353,7 +1353,7 @@
   width: 44px;
   height: 44px;
   border-radius: 8px;
-  background: #dbeafe;
+  background: #e6f4ea;
   color: var(--z-blue);
   display: inline-grid;
   place-items: center;
@@ -1395,8 +1395,8 @@
   margin-left: 4px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid #c7dcff;
-  background: #f0f6ff;
+  border: 1px solid #b7e1c4;
+  background: #edf7f0;
   color: var(--z-blue);
   font-size: 12px;
   font-weight: 600;
@@ -1813,7 +1813,7 @@
   display: inline-flex !important;
   align-items: center;
   gap: 4px;
-  color: #0284c7 !important;
+  color: #00894b !important;
   font-size: 11px !important;
   font-weight: 600;
 }
@@ -1973,7 +1973,7 @@
 .zinfo-file-row:hover,
 .zinfo-link-row:hover {
   border-color: var(--z-blue-border);
-  background: #f0f6ff;
+  background: #edf7f0;
 }
 .zinfo-file-copy,
 .zinfo-link-copy {
@@ -2066,9 +2066,9 @@
   place-items: center;
   padding: 32px;
   background:
-    radial-gradient(circle at 20% 20%, rgba(0, 104, 255, 0.08), transparent 45%),
-    radial-gradient(circle at 82% 80%, rgba(0, 184, 124, 0.07), transparent 45%),
-    #f5f7fb;
+    radial-gradient(circle at 20% 20%, rgba(0, 172, 71, 0.09), transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.08), transparent 45%),
+    #f2f6f3;
 }
 .zwelcome-card {
   max-width: 560px;
@@ -2280,7 +2280,7 @@
 }
 .swift-logo-mark {
   flex-shrink: 0;
-  filter: drop-shadow(0 6px 14px rgba(14, 165, 233, 0.28));
+  filter: drop-shadow(0 6px 14px rgba(0, 172, 71, 0.28));
 }
 .swift-logo-text {
   display: flex;
@@ -2419,8 +2419,8 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .swift-field input:focus {
-  border-color: var(--z-sky);
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
+  border-color: var(--z-blue);
+  box-shadow: 0 0 0 3px rgba(0, 137, 75, 0.16);
   outline: none;
 }
 .swift-field .password-input {
@@ -2480,7 +2480,7 @@ input[type="password"]::-ms-clear {
   padding: 2px 4px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #0284c7;
+  color: #00894b;
   border-radius: 4px;
 }
 .swift-text-link:hover {
@@ -2506,13 +2506,13 @@ input[type="password"]::-ms-clear {
   border-radius: 6px;
   background: #ffffff;
   border: 1px solid #cbd5e1;
-  color: #0284c7;
+  color: #00894b;
   font-size: 13px;
   font-weight: 600;
 }
 .swift-outline-btn:hover {
   border-color: var(--z-sky);
-  background: #f0f9ff;
+  background: #edf7f0;
 }
 
 .swift-auth-footer {
@@ -2569,27 +2569,27 @@ input[type="password"]::-ms-clear {
   color: #1e293b;
 }
 .swift-promo-list li svg {
-  color: #0ea5e9;
+  color: #00ac47;
   flex-shrink: 0;
   margin-top: 2px;
 }
 .swift-promo-cta {
   padding: 11px 22px;
   border: 0;
-  border-radius: 6px;
-  background: #0158a8;
+  border-radius: 8px;
+  background: #00894b;
   color: #ffffff;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  box-shadow: 0 6px 16px rgba(1, 88, 168, 0.24);
+  box-shadow: 0 6px 16px rgba(0, 137, 75, 0.26);
 }
 .swift-promo-cta:hover {
-  background: #014687;
+  background: #00703c;
   color: #ffffff;
 }
 
-/* Bottom Sky-Blue Wave & App Preview Mockup */
+/* Bottom Google Chat Emerald Wave & App Preview Mockup */
 .swift-promo-visual {
   position: relative;
   flex: 1;
@@ -2605,7 +2605,7 @@ input[type="password"]::-ms-clear {
   right: -12%;
   bottom: -14%;
   height: 82%;
-  background: linear-gradient(145deg, #bae6fd 0%, #7dd3fc 38%, #38bdf8 100%);
+  background: linear-gradient(145deg, #d1fae5 0%, #6ee7b7 40%, #10b981 100%);
   border-top-left-radius: 58% 36%;
   border-top-right-radius: 42% 62%;
   transform: rotate(-6deg);
@@ -2614,7 +2614,7 @@ input[type="password"]::-ms-clear {
 .swift-sky-circle {
   position: absolute;
   border-radius: 50%;
-  background: #0ea5e9;
+  background: #00ac47;
   z-index: 1;
 }
 .swift-sky-circle.is-left {
@@ -2681,7 +2681,8 @@ input[type="password"]::-ms-clear {
 }
 .swift-mockup-rail {
   width: 30px;
-  background: linear-gradient(180deg, #0ea5e9 0%, #0072e5 100%);
+  background: #ffffff;
+  border-right: 1px solid #dce6e0;
   padding: 8px 0;
   display: flex;
   flex-direction: column;
@@ -2691,11 +2692,11 @@ input[type="password"]::-ms-clear {
 .swift-mockup-rail span {
   width: 14px;
   height: 14px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.28);
+  border-radius: 5px;
+  background: #a7e0bd;
 }
 .swift-mockup-rail span.is-on {
-  background: rgba(255, 255, 255, 0.88);
+  background: #00894b;
 }
 .swift-mockup-sidebar {
   width: 108px;
@@ -2719,13 +2720,13 @@ input[type="password"]::-ms-clear {
   border-radius: 6px;
 }
 .swift-mk-row.is-active {
-  background: #e6f4ff;
+  background: #e6f4ea;
 }
 .swift-mk-row i {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #bae6fd;
+  background: #a7f3d0;
   flex-shrink: 0;
 }
 .swift-mk-row > div {
@@ -2768,7 +2769,7 @@ input[type="password"]::-ms-clear {
 }
 .swift-mk-bubble.is-mine {
   width: 62%;
-  background: #d8eeff;
+  background: #dcfce7;
   align-self: flex-end;
 }
 .swift-mk-file {
@@ -2779,7 +2780,7 @@ input[type="password"]::-ms-clear {
   padding: 6px 9px;
   border-radius: 8px;
   background: #ffffff;
-  border: 1px solid #bae6fd;
+  border: 1px solid #a7f3d0;
   font-size: 10px;
   font-weight: 600;
   color: var(--z-navy);
@@ -2819,7 +2820,7 @@ input[type="password"]::-ms-clear {
   width: 224px;
 }
 .swift-float-head {
-  background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 100%);
+  background: linear-gradient(90deg, #007a3d 0%, #00ac47 100%);
   color: #ffffff;
   padding: 7px 11px;
   font-size: 11px;
@@ -2837,14 +2838,14 @@ input[type="password"]::-ms-clear {
   gap: 7px;
   padding: 7px 8px;
   border-radius: 8px;
-  background: #f0f9ff;
+  background: #edf7f0;
   color: var(--z-navy);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.35;
 }
 .swift-float-highlight svg {
-  color: #0ea5e9;
+  color: #00ac47;
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -2875,7 +2876,7 @@ input[type="password"]::-ms-clear {
   flex-shrink: 0;
 }
 .swift-float-av.is-sky {
-  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  background: linear-gradient(135deg, #34d399, #00894b);
 }
 .swift-float-av.is-teal {
   background: linear-gradient(135deg, #2dd4bf, #0d9488);
@@ -2901,7 +2902,7 @@ input[type="password"]::-ms-clear {
 }
 .swift-float-msg-row em {
   font-style: normal;
-  color: #0284c7;
+  color: #00894b;
   font-weight: 700;
 }
 

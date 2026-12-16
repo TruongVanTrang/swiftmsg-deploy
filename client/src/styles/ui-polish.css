@@ -1,0 +1,1361 @@
+/* ==========================================================================
+   SwiftMsg — Google Chat Material 3 Design System & VIP Loader Layer
+   1. Google Chat Emerald / Jade / Mint Tokens & Vietnamese Typography
+   2. Material 3 Floating Pill Lists, Rounded Bubbles & Refined Composer
+   3. VIP Orbiting & Spinning SwiftMsg Emerald Logo Loader + Skeletons
+   4. Sleek Thin Scrollbars & WCAG High-Contrast Polish
+   5. Harmonized ProfilePage, AuthPage & Call Refinements
+   6. Responsive Overlay Drawers & Multi-Breakpoint Layout
+   ========================================================================== */
+
+/* ---------- 1. Google Chat Emerald Brand Tokens & Typography ---------- */
+:root {
+  --gc-primary: #00894b;
+  --gc-primary-hover: #00703c;
+  --gc-vivid: #00ac47;
+  --gc-mint: #34d399;
+  --gc-mint-soft: #e6f4ea;
+  --gc-mint-border: #b7e1c4;
+  --gc-ink: #0b2218;
+  --gc-ink-sub: #546e62;
+  --gc-surface-0: #ffffff;
+  --gc-surface-1: #f3f7f4;
+  --gc-surface-2: #eaf1ec;
+  --gc-border: #dce6e0;
+
+  /* Map existing variables seamlessly to Google Chat palette */
+  --z-blue: var(--gc-primary);
+  --z-blue-hover: var(--gc-primary-hover);
+  --z-sky: var(--gc-vivid);
+  --z-sky-light: var(--gc-mint);
+  --z-navy: var(--gc-ink);
+  --z-blue-soft: var(--gc-mint-soft);
+  --z-blue-border: var(--gc-mint-border);
+  --z-rail-start: #008a47;
+  --z-rail-end: #006835;
+  --z-chat-bg: #f1f5f2;
+  --z-bubble-mine-bg: #e2f5e8;
+  --z-bubble-mine-border: #bce4c9;
+  --z-bubble-other-bg: #ffffff;
+  --z-text-main: var(--gc-ink);
+  --z-text-sub: var(--gc-ink-sub);
+  --z-border: var(--gc-border);
+  --z-online: #00c853;
+  --z-danger: #dc2626;
+  --primary: var(--gc-primary);
+  --border: var(--gc-border);
+  --text: var(--gc-ink);
+  --muted: var(--gc-ink-sub);
+}
+
+html,
+body {
+  font-family:
+    "Be Vietnam Pro",
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  color: var(--gc-ink);
+  background: var(--gc-surface-1);
+}
+
+.primary {
+  background: var(--gc-primary);
+  color: #ffffff;
+  border: 0;
+}
+
+.primary:hover {
+  background: var(--gc-primary-hover);
+}
+
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid rgba(0, 137, 75, 0.5);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* ---------- 2. Google Chat Material 3 Layout Craft ---------- */
+/* Crisp white Navigation Rail with Google Chat Emerald Green icons */
+.navigation-rail.zrail {
+  width: 68px;
+  padding: 16px 8px;
+  gap: 10px;
+  background: #ffffff;
+  border-right: 1px solid var(--gc-border);
+  box-shadow: none;
+}
+
+.zrail-brand {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  margin-bottom: 6px;
+}
+
+.navigation-rail.zrail>button,
+.navigation-rail.zrail .rail-bottom>button {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--gc-primary);
+}
+.navigation-rail.zrail>button:hover,
+.navigation-rail.zrail .rail-bottom>button:hover {
+  background: #edf7f1;
+  color: var(--gc-primary-hover);
+}
+
+.navigation-rail.zrail>button.rail-active,
+.navigation-rail.zrail .rail-bottom>button.rail-active {
+  background: #e2f4e8;
+  color: var(--gc-primary-hover);
+  box-shadow: inset 0 0 0 1px rgba(0, 137, 75, 0.2);
+}
+
+.navigation-rail.zrail .rail-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  border: 2px solid #e2f4e8;
+  box-shadow: 0 2px 8px rgba(0, 137, 75, 0.12);
+  margin-bottom: 6px;
+}
+
+.navigation-rail.zrail .rail-avatar:hover {
+  background: #d7f0e0;
+  border-color: var(--gc-mint-border);
+}
+
+.navigation-rail.zrail .rail-avatar i {
+  background: #00b865;
+  border: 2px solid #ffffff;
+}
+
+.navigation-rail.zrail .rail-badge {
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+}
+
+/* Google Chat Pill Search & Soft Floating Pill Conversation Items */
+.zlist {
+  width: 344px;
+  background: #ffffff;
+  border-right: 1px solid var(--gc-border);
+}
+
+.zlist-search {
+  padding: 14px 14px 10px;
+}
+
+.zlist-search .search-field {
+  background: #eef4f0;
+  border-radius: 999px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zlist-search .search-field:focus-within {
+  background: #ffffff;
+  border-color: var(--gc-primary);
+  box-shadow: 0 0 0 3px rgba(0, 137, 75, 0.14);
+}
+
+.zlist-search .icon-button {
+  border-radius: 50%;
+  color: #3f5a4d;
+}
+
+.zlist-search .icon-button:hover {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+}
+
+.zunread-pill {
+  background: #eef4f0;
+  color: #3f5a4d;
+}
+
+.zunread-pill:hover {
+  background: #e1ece5;
+}
+
+.zunread-pill.is-active {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  box-shadow: inset 0 0 0 1px var(--gc-mint-border);
+}
+
+.conversation-scroll {
+  padding: 6px 0 12px;
+}
+
+.zconv-item-wrap {
+  padding: 2px 8px;
+}
+
+.zconv-item {
+  border-radius: 14px;
+  min-height: 66px;
+  padding: 10px 12px;
+  background: transparent;
+}
+
+.zconv-item:hover {
+  background: #f1f6f3;
+}
+
+.zconv-item.selected {
+  background: var(--gc-mint-soft) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 137, 75, 0.16);
+}
+
+.zconv-item.selected .zconv-title-wrap b {
+  color: #005c31;
+}
+
+.zconv-more-btn {
+  right: 16px;
+}
+
+.zconv-item em {
+  background: var(--gc-vivid);
+}
+
+/* Google Chat Header & Divided Action Clusters */
+.zchat-header {
+  height: 66px;
+  padding: 10px 20px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--gc-border);
+  box-shadow: 0 1px 3px rgba(11, 34, 24, 0.04);
+}
+
+.zchat-header .icon-button {
+  border-radius: 50%;
+  color: #3f5a4d;
+}
+
+.zchat-header .icon-button:hover {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+}
+
+.zchat-header .icon-button.is-active-ai {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+}
+
+.zchat-header-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--gc-border);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.zmobile-back-btn {
+  display: none;
+  margin-right: 2px;
+}
+
+/* Refined Google Chat Message Bubbles & High-Contrast Date Dividers */
+.zdate-divider span {
+  background: rgba(11, 34, 24, 0.58);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(11, 34, 24, 0.12);
+}
+
+.zmsg-bubble.message {
+  border-radius: 16px;
+  padding: 9px 14px 7px;
+  border-color: rgba(11, 34, 24, 0.06);
+  box-shadow: 0 1px 3px rgba(11, 34, 24, 0.06);
+}
+
+.zmsg-bubble.message.mine {
+  background: var(--z-bubble-mine-bg);
+  border-color: var(--z-bubble-mine-border);
+  color: var(--gc-ink);
+}
+
+.zmsg-row.is-other.is-first .zmsg-bubble.message {
+  border-top-left-radius: 6px;
+}
+
+.zmsg-row.is-mine.is-first .zmsg-bubble.message.mine {
+  border-top-right-radius: 6px;
+}
+
+/* Refined Pill-Inspired Composer */
+.zcomposer-shell {
+  background: #ffffff;
+  border-top: 1px solid var(--gc-border);
+}
+
+.zcomposer-input-row textarea {
+  border-radius: 14px;
+  background: #f2f6f3;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zcomposer-input-row textarea:focus {
+  background: #ffffff;
+  border-color: var(--gc-primary);
+  box-shadow: 0 0 0 3px rgba(0, 137, 75, 0.12);
+}
+
+.zcomposer-send-btn {
+  border-radius: 12px;
+  background: var(--gc-primary);
+}
+
+.zcomposer-send-btn:hover {
+  background: var(--gc-primary-hover);
+}
+
+.zcomposer-like-btn {
+  border-radius: 12px;
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+}
+
+.zcomposer-like-btn:hover {
+  background: var(--gc-primary);
+  color: #ffffff;
+}
+
+/* Info Drawer & AI Panel Material 3 Polish */
+.zinfo-identity,
+.zinfo-section {
+  border-bottom-color: #eef3ef;
+}
+
+.zinfo-quick-btn>span {
+  background: #eef4f0;
+  color: #355244;
+}
+
+.zinfo-quick-btn:hover>span {
+  background: #dfece3;
+  color: var(--gc-ink);
+}
+
+.zinfo-quick-btn.is-active>span,
+.zinfo-quick-btn.is-primary-quick>span,
+.zinfo-quick-btn.is-ai-quick>span {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+}
+
+.zinfo-member-row:hover,
+.zinfo-member-row.is-menu-open {
+  background: #f1f7f3;
+}
+
+.zinfo-count {
+  background: #ebf2ed;
+  color: #3f5a4d;
+}
+
+/* ---------- 3. Sleek Unified Thin Scrollbars ---------- */
+.conversation-scroll,
+.zfeed,
+.zinfo-scroll,
+.profile-content,
+.ai-panel,
+.zpicker-list,
+.zpins-dropdown,
+.create-group-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(63, 90, 77, 0.28) transparent;
+}
+
+.conversation-scroll::-webkit-scrollbar,
+.zfeed::-webkit-scrollbar,
+.zinfo-scroll::-webkit-scrollbar,
+.profile-content::-webkit-scrollbar,
+.ai-panel::-webkit-scrollbar,
+.zpicker-list::-webkit-scrollbar,
+.zpins-dropdown::-webkit-scrollbar,
+.create-group-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.conversation-scroll::-webkit-scrollbar-track,
+.zfeed::-webkit-scrollbar-track,
+.zinfo-scroll::-webkit-scrollbar-track,
+.profile-content::-webkit-scrollbar-track,
+.ai-panel::-webkit-scrollbar-track,
+.zpicker-list::-webkit-scrollbar-track,
+.zpins-dropdown::-webkit-scrollbar-track,
+.create-group-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversation-scroll::-webkit-scrollbar-thumb,
+.zfeed::-webkit-scrollbar-thumb,
+.zinfo-scroll::-webkit-scrollbar-thumb,
+.profile-content::-webkit-scrollbar-thumb,
+.ai-panel::-webkit-scrollbar-thumb,
+.zpicker-list::-webkit-scrollbar-thumb,
+.zpins-dropdown::-webkit-scrollbar-thumb,
+.create-group-list::-webkit-scrollbar-thumb {
+  background: rgba(63, 90, 77, 0.24);
+  border-radius: 999px;
+}
+
+.conversation-scroll::-webkit-scrollbar-thumb:hover,
+.zfeed::-webkit-scrollbar-thumb:hover,
+.zinfo-scroll::-webkit-scrollbar-thumb:hover,
+.profile-content::-webkit-scrollbar-thumb:hover,
+.ai-panel::-webkit-scrollbar-thumb:hover,
+.zpicker-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 137, 75, 0.45);
+}
+
+/* ---------- 4. VIP Orbiting & Spinning SwiftMsg Emerald Logo Loader ---------- */
+@keyframes smOrbitCW {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes smOrbitCCW {
+  from {
+    transform: rotate(360deg);
+  }
+
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes smLogoVipSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  45% {
+    transform: rotate(180deg) scale(1.07);
+  }
+
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes smAuraPulse {
+
+  0%,
+  100% {
+    opacity: 0.44;
+    transform: scale(0.92);
+  }
+
+  50% {
+    opacity: 0.88;
+    transform: scale(1.13);
+  }
+}
+
+@keyframes smSplashOrbFloat {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(20px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes smDotWave {
+
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0) scale(0.85);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.12);
+  }
+}
+
+@keyframes smShimmerSweep {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.sm-loader-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(0, 172, 71, 0.16), transparent 46%),
+    radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.16), transparent 48%),
+    linear-gradient(155deg, #eff8f2 0%, #ffffff 52%, #e8f5ed 100%);
+}
+
+.sm-splash-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  pointer-events: none;
+  animation: smSplashOrbFloat 6.5s ease-in-out infinite;
+}
+
+.sm-splash-orb.is-a {
+  width: 340px;
+  height: 340px;
+  top: -80px;
+  left: -60px;
+  background: rgba(52, 211, 153, 0.26);
+}
+
+.sm-splash-orb.is-b {
+  width: 360px;
+  height: 360px;
+  right: -70px;
+  bottom: -90px;
+  background: rgba(0, 172, 71, 0.2);
+  animation-delay: -3.2s;
+}
+
+.sm-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(6, 26, 18, 0.38);
+  backdrop-filter: blur(8px);
+  animation: smFadeIn 0.24s ease forwards;
+}
+
+.sm-loader-inline-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+  width: 100%;
+}
+
+.sm-loader-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.sm-loader-card.is-splash {
+  padding: 36px 42px 32px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(183, 225, 196, 0.9);
+  box-shadow:
+    0 24px 64px rgba(11, 34, 24, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.9) inset;
+  backdrop-filter: blur(16px);
+  min-width: min(340px, 100%);
+  animation: smDialogSpring 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sm-loader-card.is-overlay {
+  padding: 34px 38px 28px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(167, 243, 208, 0.95);
+  box-shadow:
+    0 28px 72px rgba(4, 24, 16, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.88) inset,
+    0 0 42px rgba(0, 172, 71, 0.18);
+  backdrop-filter: blur(18px);
+  min-width: min(330px, 100%);
+  max-width: 400px;
+  animation: smDialogSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sm-loader-card.is-inline {
+  gap: 10px;
+}
+
+.sm-orbit-stage {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+}
+
+.sm-orbit-stage.is-sm {
+  width: 82px;
+  height: 82px;
+}
+
+.sm-orbit-aura {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+      rgba(52, 211, 153, 0.48) 0%,
+      rgba(0, 172, 71, 0.2) 48%,
+      transparent 74%);
+  filter: blur(10px);
+  animation: smAuraPulse 2.3s ease-in-out infinite;
+}
+
+.sm-orbit-ring-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: smOrbitCW 1.35s linear infinite;
+}
+
+.sm-orbit-ring-outer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+      transparent 0deg,
+      transparent 130deg,
+      rgba(0, 172, 71, 0.18) 215deg,
+      #00894b 312deg,
+      #34d399 350deg,
+      #ffffff 360deg);
+  -webkit-mask: radial-gradient(farthest-side,
+      transparent calc(100% - 3.5px),
+      #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side,
+      transparent calc(100% - 3.5px),
+      #000 calc(100% - 3px));
+}
+
+.sm-orbit-comet-head {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 12px 3px rgba(0, 172, 71, 0.85);
+}
+
+.sm-orbit-stage.is-sm .sm-orbit-comet-head {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+}
+
+.sm-orbit-ring-inner {
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: rgba(0, 137, 75, 0.56);
+  border-bottom-color: rgba(52, 211, 153, 0.48);
+  border-left-color: rgba(0, 172, 71, 0.14);
+  filter: drop-shadow(0 0 6px rgba(0, 172, 71, 0.36));
+  animation: smOrbitCCW 2.1s linear infinite;
+}
+
+.sm-orbit-stage.is-sm .sm-orbit-ring-inner {
+  inset: 8px;
+  border-width: 1.5px;
+}
+
+.sm-orbit-medallion {
+  position: relative;
+  z-index: 2;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #ffffff 0%, #effaf3 100%);
+  border: 1px solid rgba(183, 225, 196, 0.92);
+  box-shadow:
+    0 10px 26px rgba(0, 137, 75, 0.22),
+    0 0 0 4px rgba(255, 255, 255, 0.76);
+}
+
+.sm-orbit-stage.is-sm .sm-orbit-medallion {
+  width: 52px;
+  height: 52px;
+}
+
+.sm-orbit-spin-emblem {
+  display: inline-grid;
+  place-items: center;
+  animation: smLogoVipSpin 2.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  will-change: transform;
+  filter: drop-shadow(0 4px 10px rgba(0, 137, 75, 0.3));
+}
+
+.sm-loader-brand {
+  font-size: 21px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-top: 2px;
+}
+
+.sm-loader-brand strong {
+  font-weight: 800;
+  color: var(--gc-ink);
+}
+
+.sm-loader-brand em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--gc-vivid);
+}
+
+.sm-loader-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.sm-loader-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gc-ink);
+}
+
+.sm-loader-card.is-inline .sm-loader-title {
+  font-size: 13px;
+  color: var(--gc-ink-sub);
+}
+
+.sm-loader-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sm-loader-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gc-vivid);
+  display: inline-block;
+  animation: smDotWave 1.2s ease-in-out infinite;
+}
+
+.sm-loader-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.sm-loader-dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.sm-loader-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--gc-ink-sub);
+  max-width: 300px;
+}
+
+.sm-loader-retry {
+  margin-top: 4px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gc-mint-border);
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.sm-loader-retry:hover {
+  background: var(--gc-primary);
+  border-color: var(--gc-primary);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* Shimmer Skeletons (Google Chat Sage & Mint Shimmer) */
+.sm-conv-skeleton-list {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sm-conv-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.sm-conv-skel-av,
+.sm-conv-skel-name,
+.sm-conv-skel-time,
+.sm-conv-skel-preview,
+.sm-skel-date,
+.sm-skel-av,
+.sm-skel-bubble {
+  background: linear-gradient(90deg,
+      #e5eee8 25%,
+      #f4faf6 50%,
+      #e5eee8 75%);
+  background-size: 220% 100%;
+  animation: smShimmerSweep 1.4s ease-in-out infinite;
+}
+
+.sm-conv-skel-av {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sm-conv-skel-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sm-conv-skel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sm-conv-skel-name {
+  height: 13px;
+  width: 58%;
+  border-radius: 6px;
+}
+
+.sm-conv-skel-time {
+  height: 10px;
+  width: 36px;
+  border-radius: 6px;
+}
+
+.sm-conv-skel-preview {
+  height: 11px;
+  width: 82%;
+  border-radius: 6px;
+}
+
+.sm-feed-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 4px;
+}
+
+.sm-skel-date {
+  align-self: center;
+  width: 110px;
+  height: 22px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.sm-skel-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.sm-skel-row.is-mine {
+  justify-content: flex-end;
+}
+
+.sm-skel-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sm-skel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 70%;
+}
+
+.sm-skel-row.is-mine .sm-skel-col {
+  align-items: flex-end;
+}
+
+.sm-skel-bubble {
+  height: 40px;
+  border-radius: 16px;
+}
+
+.sm-skel-bubble.is-mine {
+  background: linear-gradient(90deg,
+      #d2f0dc 25%,
+      #eaf8ef 50%,
+      #d2f0dc 75%);
+  background-size: 220% 100%;
+}
+
+.sm-skel-bubble.w-xs {
+  width: 120px;
+  height: 34px;
+}
+
+.sm-skel-bubble.w-sm {
+  width: 180px;
+}
+
+.sm-skel-bubble.w-md {
+  width: 245px;
+}
+
+.sm-skel-bubble.w-lg {
+  width: 290px;
+  height: 52px;
+}
+
+.sm-skel-bubble.w-xl {
+  width: 320px;
+  height: 62px;
+}
+
+/* ---------- 5. AuthPage & ProfilePage Harmonization (Google Chat Edition) ---------- */
+.swift-auth-left {
+  background: #f2f6f3;
+}
+
+.swift-auth-card {
+  border-radius: 16px;
+  border-color: var(--gc-border);
+  box-shadow: 0 10px 32px rgba(11, 34, 24, 0.08);
+}
+
+.swift-field input {
+  border-radius: 10px;
+  border-color: #c8d9cf;
+}
+
+.swift-field input:focus {
+  border-color: var(--gc-primary);
+  box-shadow: 0 0 0 3px rgba(0, 137, 75, 0.14);
+}
+
+.swift-submit-btn {
+  border-radius: 10px;
+  background: var(--gc-primary);
+}
+
+.swift-submit-btn:hover {
+  background: var(--gc-primary-hover);
+}
+
+.swift-outline-btn {
+  border-radius: 10px;
+  border-color: #c8d9cf;
+  color: var(--gc-primary);
+}
+
+.swift-promo-cta {
+  border-radius: 10px;
+  background: var(--gc-primary);
+  box-shadow: 0 8px 20px rgba(0, 137, 75, 0.25);
+}
+
+.swift-promo-cta:hover {
+  background: var(--gc-primary-hover);
+}
+
+@media (max-height: 820px) and (min-width: 981px) {
+  .swift-promo-top {
+    padding: 34px 44px 12px;
+  }
+
+  .swift-promo-list {
+    gap: 7px;
+    margin-bottom: 16px;
+  }
+
+  .swift-promo-visual {
+    min-height: 280px;
+    padding: 12px 32px 24px;
+  }
+}
+
+/* ProfilePage Google Chat Material 3 Redesign */
+.profile-layout {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  background: var(--gc-surface-1);
+}
+
+.settings-menu {
+  width: 268px;
+  background: var(--gc-surface-0);
+  padding: 20px 12px;
+  border-right: 1px solid var(--gc-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-menu-title {
+  margin: 2px 10px 20px;
+  color: var(--gc-ink);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.settings-menu-title svg {
+  color: var(--gc-primary);
+}
+
+.settings-menu>button {
+  padding: 11px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--gc-ink-sub);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.settings-menu>button:hover {
+  background: #eff5f1;
+  color: var(--gc-ink);
+}
+
+.settings-menu>button.current {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  font-weight: 600;
+}
+
+.profile-content {
+  padding: 28px 32px;
+}
+
+.profile-content-inner {
+  max-width: 880px;
+}
+
+.profile-card {
+  background: var(--gc-surface-0);
+  border: 1px solid var(--gc-border);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 4px 20px rgba(11, 34, 24, 0.05);
+  gap: 22px;
+}
+
+.profile-card h1 {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--gc-ink);
+  letter-spacing: -0.015em;
+}
+
+.card-description {
+  color: var(--gc-ink-sub);
+  font-size: 13.5px;
+}
+
+.profile-card .tag {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  border: 1px solid var(--gc-mint-border);
+  border-radius: 999px;
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+.avatar-editor {
+  background: linear-gradient(135deg, #f2faf5 0%, #edf4f0 100%);
+  border: 1px solid var(--gc-border);
+  border-radius: 14px;
+  padding: 20px 22px;
+}
+
+.profile-avatar {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 137, 75, 0.16);
+}
+
+.camera-button {
+  background: var(--gc-primary);
+  border-color: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 137, 75, 0.28);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.camera-button:hover {
+  background: var(--gc-primary-hover);
+  transform: scale(1.06);
+}
+
+.profile-card .field input {
+  border-radius: 10px;
+  border-color: #c8d9cf;
+  color: var(--gc-ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profile-card .field input:focus {
+  border-color: var(--gc-primary);
+  box-shadow: 0 0 0 3px rgba(0, 137, 75, 0.14);
+}
+
+.readonly-field {
+  background: var(--gc-surface-1);
+  border: 1px solid var(--gc-border);
+  border-radius: 10px;
+  color: var(--gc-ink-sub);
+}
+
+.readonly-field input {
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--gc-ink);
+  font-weight: 500;
+}
+
+.field-badge {
+  background: var(--gc-mint-soft);
+  color: var(--gc-primary);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.permission-card,
+.security-item {
+  background: var(--gc-surface-1);
+  border: 1px solid var(--gc-border);
+  border-radius: 14px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.permission-card:hover,
+.security-item:hover {
+  border-color: var(--gc-mint-border);
+  background: #f5fbf7;
+}
+
+.permission-card>svg,
+.security-item>svg {
+  color: var(--gc-primary);
+}
+
+/* Modern Pill Switch for Notification Toggle */
+.toggle-row {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--gc-surface-1);
+  border: 1px solid var(--gc-border);
+}
+
+.toggle-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #c5d4cb;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+
+.toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(11, 34, 24, 0.22);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toggle-row input[type="checkbox"]:checked {
+  background: var(--gc-vivid);
+}
+
+.toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(20px);
+}
+
+.profile-card .card-footer button {
+  height: 40px;
+  border-radius: 10px;
+  padding: 0 18px;
+  font-weight: 600;
+}
+
+/* ---------- 6. Responsive Architecture & Overlay Right Drawers ---------- */
+.shell.zshell {
+  min-width: 0;
+  width: 100%;
+}
+
+.zdrawer-backdrop {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  .zlist {
+    width: 304px;
+  }
+
+  .zdrawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(6, 26, 18, 0.26);
+    backdrop-filter: blur(2px);
+    animation: smFadeIn 0.18s ease;
+  }
+
+  .zinfo-drawer,
+  .ai-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 42;
+    width: min(356px, calc(100vw - 68px));
+    box-shadow: -14px 0 38px rgba(4, 24, 16, 0.2);
+  }
+}
+
+@media (max-width: 960px) {
+  .zshell:not(.has-active-chat) .zlist {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+  }
+
+  .zshell:not(.has-active-chat) .zchat {
+    display: none;
+  }
+
+  .zshell.has-active-chat .zlist {
+    display: none;
+  }
+
+  .zshell.has-active-chat .zchat {
+    display: flex;
+  }
+
+  .zmobile-back-btn {
+    display: inline-grid;
+  }
+
+  .profile-layout {
+    flex-direction: column;
+  }
+
+  .settings-menu {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--gc-border);
+  }
+
+  .settings-menu-title {
+    width: 100%;
+    margin: 0 4px 6px;
+  }
+
+  .settings-menu>button {
+    width: auto;
+    min-height: 36px;
+    padding: 7px 14px;
+    margin-bottom: 0;
+  }
+
+  .settings-menu>button svg:last-child {
+    display: none;
+  }
+
+  .profile-content {
+    padding: 18px 16px;
+  }
+
+  .profile-fields {
+    grid-template-columns: 1fr;
+  }
+}

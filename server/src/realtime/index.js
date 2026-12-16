@@ -171,6 +171,8 @@ export function createRealtime(server, app) {
             micOn: Boolean(micOn),
             camOn: Boolean(camOn),
             noiseSuppression: Boolean(noiseSuppression),
+            screenSharing: false,
+            screenSharingAt: 0,
           };
           call.participants.set(uid, participant);
           socket.join("call:" + cid);
@@ -214,7 +216,7 @@ export function createRealtime(server, app) {
 
     socket.on(
       "call.media-state",
-      ({ conversationId, micOn, camOn, noiseSuppression } = {}) => {
+      ({ conversationId, micOn, camOn, noiseSuppression, screenSharing } = {}) => {
         if (!conversationId) return;
         const cid = String(conversationId);
         const call = activeCalls.get(cid);
@@ -224,6 +226,10 @@ export function createRealtime(server, app) {
         if (typeof camOn === "boolean") p.camOn = camOn;
         if (typeof noiseSuppression === "boolean")
           p.noiseSuppression = noiseSuppression;
+        if (typeof screenSharing === "boolean") {
+          p.screenSharing = screenSharing;
+          p.screenSharingAt = screenSharing ? Date.now() : 0;
+        }
         io.to("call:" + cid).emit("call.state", serializeCall(cid, call));
       },
     );

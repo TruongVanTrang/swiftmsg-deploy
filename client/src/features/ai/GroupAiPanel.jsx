@@ -16,6 +16,7 @@ import {
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
 import { pushToast } from "../../shared/toastBus";
+import { SwiftMsgLoader } from "../../shared/SwiftMsgLoader";
 
 const INDEX_META = {
   ready: { label: "Sẵn sàng", className: "is-ready", icon: CheckCircle2 },
@@ -244,10 +245,11 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
           </div>
 
           {loading && !docs.length ? (
-            <div className="ai-empty-box">
-              <LoaderCircle size={18} className="spin" />
-              Đang tải danh sách tài liệu…
-            </div>
+            <SwiftMsgLoader
+              variant="inline"
+              label="Đang tải danh sách tài liệu…"
+              showBrand={false}
+            />
           ) : docs.length === 0 ? (
             <div className="ai-empty-box">
               <FileText size={22} />
