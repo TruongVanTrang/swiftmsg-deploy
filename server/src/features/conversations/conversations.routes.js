@@ -99,6 +99,20 @@ router.patch("/conversations/:id/preferences", async (req, res) => {
       fail(422, "Giá trị tắt thông báo không hợp lệ");
     patch.muted = req.body.muted;
   }
+  if ("labelIds" in req.body) {
+    if (!Array.isArray(req.body.labelIds))
+      fail(422, "Danh sách nhãn không hợp lệ");
+    const unique = [];
+    for (const id of req.body.labelIds) {
+      if (typeof id !== "string" || !/^[a-z0-9_-]{1,32}$/i.test(id.trim()))
+        fail(422, "Mã nhãn không hợp lệ");
+      const clean = id.trim();
+      if (!unique.includes(clean)) unique.push(clean);
+    }
+    if (unique.length > 2)
+      fail(422, "Chỉ được chọn tối đa 2 thẻ phân loại cho mỗi hội thoại");
+    patch.labelIds = unique;
+  }
   if (!Object.keys(patch).length && !Object.keys(unset).length)
     fail(422, "Chưa có tùy chọn nào để cập nhật");
   const update = {};
@@ -115,6 +129,7 @@ router.patch("/conversations/:id/preferences", async (req, res) => {
     conversationId: req.params.id,
     pinnedAt: updated.pinnedAt || null,
     muted: Boolean(updated.muted),
+    labelIds: updated.labelIds || [],
   });
 });
 

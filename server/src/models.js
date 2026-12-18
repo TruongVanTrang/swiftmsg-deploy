@@ -13,6 +13,9 @@ export { Attachment } from "./features/files/attachment.model.js";
 export { MessagePin } from "./features/messages/message-pin.model.js";
 export { DocumentChunk } from "./features/ai/document-chunk.model.js";
 export { AiRequest } from "./features/ai/ai-request.model.js";
+export { Poll } from "./features/polls/poll.model.js";
+export { ScheduledMessage } from "./features/scheduled/scheduled-message.model.js";
+export { GroupTask } from "./features/ai/group-task.model.js";
 
 import { User } from "./features/users/user.model.js";
 import { Session } from "./features/auth/session.model.js";
@@ -25,6 +28,9 @@ import { Attachment } from "./features/files/attachment.model.js";
 import { MessagePin } from "./features/messages/message-pin.model.js";
 import { DocumentChunk } from "./features/ai/document-chunk.model.js";
 import { AiRequest } from "./features/ai/ai-request.model.js";
+import { Poll } from "./features/polls/poll.model.js";
+import { ScheduledMessage } from "./features/scheduled/scheduled-message.model.js";
+import { GroupTask } from "./features/ai/group-task.model.js";
 export const models = [
   EmailVerification,
   PasswordReset,
@@ -40,4 +46,7 @@ export const models = [
   MessagePin,
   DocumentChunk,
   AiRequest,
+  Poll,
+  ScheduledMessage,
+  GroupTask,
 ];

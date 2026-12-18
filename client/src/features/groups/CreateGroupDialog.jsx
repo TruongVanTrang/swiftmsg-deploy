@@ -185,7 +185,7 @@ export default function CreateGroupDialog({
                 <div>
                   <strong>Nhóm tích hợp AI</strong>
                   <small>
-                    Hỗ trợ tóm tắt tin chưa đọc, tìm quyết định và hỏi tài liệu.
+                    Hỗ trợ tóm tắt tin chưa đọc, trích xuất đầu việc và hỏi tài liệu.
                   </small>
                 </div>
               </button>

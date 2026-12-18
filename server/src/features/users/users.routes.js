@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { rateLimit } from "express-rate-limit";
 import { User, Attachment, OAuthIdentity, Friendship } from "../../models.js";
+import { DEFAULT_CHAT_LABELS } from "./user.model.js";
 import { fail, nameValue, phoneValue } from "../auth/validation.js";
 import { storage } from "../../infrastructure/storage.service.js";
 export const router = Router();
@@ -12,11 +13,27 @@ const avatarUpload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 1, fileSize: 5 * 1024 * 1024 },
 });
+
+function withDefaultSettings(userObj) {
+  const settings = userObj.settings || {};
+  return {
+    ...userObj,
+    settings: {
+      notificationsEnabled: settings.notificationsEnabled !== false,
+      theme: settings.theme || "light",
+      chatLabels:
+        Array.isArray(settings.chatLabels) && settings.chatLabels.length
+          ? settings.chatLabels
+          : DEFAULT_CHAT_LABELS,
+    },
+  };
+}
+
 router.get("/users/me", async (req, res) => {
   const user = await User.findById(req.user._id).lean();
   if (!user) fail(404, "Tài khoản không tồn tại");
   res.json({
-    ...user,
+    ...withDefaultSettings(user),
     googleLinked: !!(await OAuthIdentity.exists({
       userId: user._id,
       provider: "google",
@@ -24,7 +41,7 @@ router.get("/users/me", async (req, res) => {
   });
 });
 router.patch("/users/me", async (req, res) => {
-  const allowed = ["displayName", "notificationsEnabled"];
+  const allowed = ["displayName", "notificationsEnabled", "theme", "chatLabels"];
   for (const key of Object.keys(req.body))
     if (!allowed.includes(key))
       fail(422, "Trường không được phép cập nhật", {
@@ -40,6 +57,40 @@ router.patch("/users/me", async (req, res) => {
       });
     patch["settings.notificationsEnabled"] = req.body.notificationsEnabled;
   }
+  if ("theme" in req.body) {
+    if (!["light", "dark", "system"].includes(req.body.theme))
+      fail(422, "Chế độ giao diện không hợp lệ", {
+        theme: "Chọn light, dark hoặc system",
+      });
+    patch["settings.theme"] = req.body.theme;
+  }
+  if ("chatLabels" in req.body) {
+    if (
+      !Array.isArray(req.body.chatLabels) ||
+      req.body.chatLabels.length === 0 ||
+      req.body.chatLabels.length > 10
+    )
+      fail(422, "Danh sách nhãn cần từ 1 đến 10 nhãn");
+    const seen = new Set();
+    const cleaned = [];
+    for (const item of req.body.chatLabels) {
+      const id = typeof item?.id === "string" ? item.id.trim() : "";
+      const name = typeof item?.name === "string" ? item.name.trim() : "";
+      const color = typeof item?.color === "string" ? item.color.trim() : "";
+      if (
+        !/^[a-z0-9_-]{1,32}$/i.test(id) ||
+        !name ||
+        name.length > 24 ||
+        !/^#[0-9a-fA-F]{6}$/.test(color)
+      )
+        fail(422, "Thông tin nhãn không hợp lệ");
+      if (!seen.has(id)) {
+        seen.add(id);
+        cleaned.push({ id, name, color });
+      }
+    }
+    patch["settings.chatLabels"] = cleaned;
+  }
   if (!Object.keys(patch).length) fail(422, "Chưa có dữ liệu cập nhật");
   const user = await User.findByIdAndUpdate(
     req.user._id,
@@ -47,7 +98,13 @@ router.patch("/users/me", async (req, res) => {
     { returnDocument: "after", runValidators: true },
   );
   if (!user) fail(404, "Tài khoản không tồn tại");
-  res.json({...user.toObject(), googleLinked:!!await OAuthIdentity.exists({userId:user._id,provider:'google'})});
+  res.json({
+    ...withDefaultSettings(user.toObject()),
+    googleLinked: !!(await OAuthIdentity.exists({
+      userId: user._id,
+      provider: "google",
+    })),
+  });
 });
 router.get(
   "/users/phone-lookup",

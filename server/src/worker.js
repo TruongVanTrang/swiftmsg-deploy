@@ -4,6 +4,7 @@ import { connectDatabase } from "./infrastructure/mongodb.js";
 import { getRedisConfig } from "./infrastructure/redis.js";
 import { AI_QUEUE_NAME } from "./features/ai/ai.queue.js";
 import { indexGroupDocument } from "./features/ai/document-indexer.service.js";
+import { dispatchScheduledMessage } from "./features/scheduled/scheduled.service.js";
 
 async function startWorker() {
   await connectDatabase(process.env.MONGODB_URI);
@@ -14,6 +15,9 @@ async function startWorker() {
       console.log(`[AI Worker] Xử lý job #${job.id} (${job.name})`);
       if (job.name === "document.index") {
         return indexGroupDocument(job.data);
+      }
+      if (job.name === "scheduled.dispatch") {
+        return dispatchScheduledMessage(job.data.scheduledId);
       }
       throw new Error(`Không hỗ trợ loại tác vụ AI: ${job.name}`);
     },

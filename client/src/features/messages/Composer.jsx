@@ -10,6 +10,10 @@ import {
   FileText,
   Reply,
   LoaderCircle,
+  BarChart3,
+  Mic,
+  Trash2,
+  Clock,
 } from "lucide-react";
 import { ProtectedImage } from "../../shared/ProtectedImage";
 import {
@@ -68,7 +72,10 @@ export default function Composer({
   onSendText,
   onSendLike,
   onSendFile,
+  onSendVoice,
   onAskAi,
+  onOpenPoll,
+  onOpenSchedule,
   onTypingChange,
 }) {
   const textareaRef = useRef(null);
@@ -82,6 +89,22 @@ export default function Composer({
   const [selectedMentions, setSelectedMentions] = useState([]);
   const typingTimerRef = useRef(null);
   const isTypingRef = useRef(false);
+
+  // Voice recording state
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recordBars, setRecordBars] = useState([]);
+  const [voiceError, setVoiceError] = useState("");
+  const [activeMicLabel, setActiveMicLabel] = useState("");
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const recordChunksRef = useRef([]);
+  const recordSamplesRef = useRef([]);
+  const recordTimerRef = useRef(null);
+  const recordSampleTimerRef = useRef(null);
+  const recordStartRef = useRef(0);
+  const voiceActionRef = useRef("cancel");
 
   const isGroup = active?.type === "group";
   const canUseAi = Boolean(isGroup && active?.aiEnabled);
@@ -117,11 +140,175 @@ export default function Composer({
     el.style.height = `${Math.min(132, Math.max(42, el.scrollHeight))}px`;
   }, [text]);
 
+  const stopVoiceResources = () => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recordSampleTimerRef.current) {
+      clearInterval(recordSampleTimerRef.current);
+      recordSampleTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) track.stop();
+      mediaStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      stopVoiceResources();
     };
   }, []);
+
+  const startVoiceRecording = async () => {
+    if (recording || busy || aiThinking || !onSendVoice) return;
+    setVoiceError("");
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setVoiceError("Trình duyệt không hỗ trợ ghi âm trực tiếp");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      mediaStreamRef.current = stream;
+      const track = stream.getAudioTracks()[0];
+      setActiveMicLabel(track?.label || "");
+
+      const candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/mp4",
+      ];
+      const supportedType = candidates.find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
+      const recorder = supportedType
+        ? new MediaRecorder(stream, { mimeType: supportedType })
+        : new MediaRecorder(stream);
+
+      recordChunksRef.current = [];
+      recordSamplesRef.current = [];
+      voiceActionRef.current = "cancel";
+      recordStartRef.current = Date.now();
+      setRecordSeconds(0);
+      setRecordBars([]);
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            await ctx.resume().catch(() => {});
+          }
+          audioCtxRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          recordSampleTimerRef.current = setInterval(() => {
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const level = Math.max(12, Math.min(100, Math.round(rms * 500)));
+            recordSamplesRef.current.push(level);
+            setRecordBars((prev) => [...prev.slice(-27), level]);
+          }, 120);
+        }
+      } catch {
+        // Ignore analyser errors, recording still works
+      }
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        const action = voiceActionRef.current;
+        const elapsedSec = Math.max(
+          1,
+          Math.round((Date.now() - recordStartRef.current) / 100) / 10,
+        );
+        const chunks = recordChunksRef.current;
+        const samples = recordSamplesRef.current;
+        const mimeType = recorder.mimeType || supportedType || "audio/webm";
+        stopVoiceResources();
+        setRecording(false);
+        setRecordSeconds(0);
+        setRecordBars([]);
+
+        if (action !== "send" || !chunks.length) return;
+        const ext = mimeType.includes("ogg")
+          ? "ogg"
+          : mimeType.includes("mp4")
+            ? "m4a"
+            : "webm";
+        const blob = new Blob(chunks, { type: mimeType });
+        const file = new File([blob], `voice-${Date.now()}.${ext}`, {
+          type: mimeType,
+        });
+        const waveform = [];
+        const target = 28;
+        if (samples.length) {
+          for (let i = 0; i < target; i++) {
+            const idx = Math.min(
+              samples.length - 1,
+              Math.floor((i * samples.length) / target),
+            );
+            waveform.push(samples[idx]);
+          }
+        }
+        await onSendVoice({ file, durationSeconds: elapsedSec, waveform });
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(200);
+      setRecording(true);
+
+      recordTimerRef.current = setInterval(() => {
+        const sec = Math.floor((Date.now() - recordStartRef.current) / 1000);
+        setRecordSeconds(sec);
+        if (sec >= 120 && mediaRecorderRef.current?.state === "recording") {
+          voiceActionRef.current = "send";
+          mediaRecorderRef.current.stop();
+        }
+      }, 250);
+    } catch {
+      stopVoiceResources();
+      setRecording(false);
+      setVoiceError("Không thể truy cập micro. Hãy cấp quyền micro cho trình duyệt.");
+    }
+  };
+
+  const finishVoiceRecording = (mode) => {
+    voiceActionRef.current = mode;
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopVoiceResources();
+      setRecording(false);
+    }
+  };
 
   const notifyTyping = (activeState) => {
     if (!onTypingChange || effectiveAiMode) return;
@@ -490,6 +677,42 @@ export default function Composer({
           onChange={handleFilePick}
           disabled={busy || aiThinking}
         />
+        {!effectiveAiMode && onSendVoice && (
+          <button
+            type="button"
+            className={`icon-button ${recording ? "is-active-tool" : ""}`}
+            title={recording ? "Đang ghi âm" : "Ghi âm tin nhắn thoại"}
+            aria-label="Ghi âm tin nhắn thoại"
+            disabled={busy || aiThinking || recording}
+            onClick={startVoiceRecording}
+          >
+            <Mic size={20} />
+          </button>
+        )}
+        {!effectiveAiMode && onOpenSchedule && (
+          <button
+            type="button"
+            className="icon-button"
+            title="Hẹn giờ gửi tin / Tạo nhắc hẹn"
+            aria-label="Hẹn giờ gửi tin"
+            disabled={busy || aiThinking || recording}
+            onClick={onOpenSchedule}
+          >
+            <Clock size={20} />
+          </button>
+        )}
+        {isGroup && !effectiveAiMode && onOpenPoll && (
+          <button
+            type="button"
+            className="icon-button"
+            title="Tạo bình chọn nhóm"
+            aria-label="Tạo bình chọn nhóm"
+            disabled={busy || aiThinking}
+            onClick={onOpenPoll}
+          >
+            <BarChart3 size={20} />
+          </button>
+        )}
         {canUseAi && (
           <button
             type="button"
@@ -514,14 +737,71 @@ export default function Composer({
         )}
       </div>
 
-      {/* Ô nhập tin nhắn */}
+      {voiceError && (
+        <div className="zvoice-error-banner">
+          <span>{voiceError}</span>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Đóng thông báo lỗi"
+            onClick={() => setVoiceError("")}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Ô nhập tin nhắn hoặc thanh ghi âm thoại */}
+      {recording ? (
+        <div className="composer zcomposer-input-row zvoice-recorder">
+          <button
+            type="button"
+            className="icon-button zvoice-cancel-btn"
+            title="Hủy ghi âm"
+            aria-label="Hủy ghi âm"
+            onClick={() => finishVoiceRecording("cancel")}
+          >
+            <Trash2 size={18} />
+          </button>
+          <span className="zvoice-rec-dot" aria-hidden="true" />
+          <span className="zvoice-rec-time">
+            {Math.floor(recordSeconds / 60)}:
+            {String(recordSeconds % 60).padStart(2, "0")}
+          </span>
+          <div
+            className="zvoice-rec-wave"
+            title={activeMicLabel ? `Micro đang dùng: ${activeMicLabel}` : "Đang ghi âm"}
+            aria-hidden="true"
+          >
+            {Array.from({ length: 28 }).map((_, idx) => {
+              const bar =
+                recordBars[recordBars.length - 28 + idx] ?? 18;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${Math.max(16, Math.min(100, bar))}%` }}
+                />
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="primary zcomposer-send-btn"
+            onClick={() => finishVoiceRecording("send")}
+            title="Gửi tin nhắn thoại"
+          >
+            <Send size={17} />
+            <span>Gửi</span>
+          </button>
+        </div>
+      ) : (
       <div className="composer zcomposer-input-row">
         <textarea
           ref={textareaRef}
           rows={1}
           placeholder={
             effectiveAiMode
-              ? "Hỏi SwiftMsg AI về tin nhắn, quyết định hoặc tài liệu nhóm…"
+              ? "Hỏi SwiftMsg AI về tin nhắn hoặc tài liệu nhóm…"
               : `Nhập tin nhắn tới ${active.name}…`
           }
           value={text}
@@ -607,6 +887,7 @@ export default function Composer({
           </button>
         )}
       </div>
+      )}
     </footer>
   );
 }

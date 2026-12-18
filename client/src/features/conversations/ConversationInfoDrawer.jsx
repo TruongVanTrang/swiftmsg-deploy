@@ -25,6 +25,9 @@ import {
   Download,
   Camera,
   Check,
+  Tag,
+  Clock,
+  Trash2,
 } from "lucide-react";
 import { ProtectedImage } from "../../shared/ProtectedImage";
 import {
@@ -69,9 +72,14 @@ export default function ConversationInfoDrawer({
   files,
   links,
   requests,
+  scheduledItems = [],
+  onCancelScheduled,
+  onOpenSchedule,
   onClose,
   onTogglePin,
   onToggleMute,
+  chatLabels = [],
+  onToggleLabel,
   onOpenAiPanel,
   onSendFriendRequest,
   onFindPeople,
@@ -269,6 +277,108 @@ export default function ConversationInfoDrawer({
             )}
           </div>
         </div>
+
+        {/* Thẻ phân loại hội thoại (Chat Labels) */}
+        {chatLabels.length > 0 && onToggleLabel && (
+          <AccordionSection
+            title="Thẻ phân loại (tối đa 2)"
+            count={(active.labelIds || []).length}
+            icon={Tag}
+            defaultOpen={true}
+          >
+            <div className="zinfo-label-grid">
+              {chatLabels.map((lbl) => {
+                const selectedIds = active.labelIds || [];
+                const selected = selectedIds.includes(lbl.id);
+                const disabled = !selected && selectedIds.length >= 2;
+                return (
+                  <button
+                    key={lbl.id}
+                    type="button"
+                    disabled={disabled}
+                    title={
+                      disabled
+                        ? "Chỉ được chọn tối đa 2 thẻ phân loại"
+                        : lbl.name
+                    }
+                    className={`zinfo-label-toggle ${selected ? "is-selected" : ""}`}
+                    style={{ "--zlabel-color": lbl.color }}
+                    onClick={() => onToggleLabel(active, lbl.id)}
+                  >
+                    <span className="zlabel-dot" />
+                    <span>{lbl.name}</span>
+                    {selected && <Check size={13} />}
+                  </button>
+                );
+              })}
+            </div>
+          </AccordionSection>
+        )}
+
+        {/* Lịch hẹn & Tin chờ gửi */}
+        <AccordionSection
+          title="Lịch hẹn & Tin chờ gửi"
+          count={scheduledItems.length}
+          icon={Clock}
+          defaultOpen={scheduledItems.length > 0}
+        >
+          {scheduledItems.length === 0 ? (
+            <div className="zsched-empty">
+              <span>Chưa có tin nhắn hẹn giờ hoặc nhắc hẹn nào.</span>
+              {onOpenSchedule && (
+                <button
+                  type="button"
+                  className="zsched-add-inline"
+                  onClick={onOpenSchedule}
+                >
+                  + Đặt lịch hẹn mới
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="zsched-list">
+              {scheduledItems.map((item) => {
+                const isCreator =
+                  String(item.senderId?._id || item.senderId) ===
+                  String(user._id);
+                const canCancel =
+                  isCreator ||
+                  (item.kind === "reminder" && (isOwner || isDeputy));
+                return (
+                  <div key={item._id} className="zsched-item">
+                    <div className="zsched-item-top">
+                      <span
+                        className={`zsched-badge ${item.kind === "reminder" ? "is-reminder" : ""}`}
+                      >
+                        {item.kind === "reminder" ? "Nhắc hẹn" : "Hẹn giờ"}
+                      </span>
+                      <time>
+                        {new Date(item.scheduledAt).toLocaleString("vi-VN", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                      {canCancel && onCancelScheduled && (
+                        <button
+                          type="button"
+                          className="icon-button zsched-del-btn"
+                          title="Hủy lịch hẹn"
+                          aria-label="Hủy lịch hẹn"
+                          onClick={() => onCancelScheduled(item._id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <p className="zsched-item-text">{item.content}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </AccordionSection>
 
         {/* Thành viên nhóm & Đề xuất chờ duyệt */}
         {isGroup && (

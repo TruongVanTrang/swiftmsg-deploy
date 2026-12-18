@@ -11,8 +11,18 @@ import { fail, same, membership, notify } from "../../shared/chat-access.js";
 import { normalizeVietnamese, escapeRegex } from "../../shared/text.js";
 import { storage } from "../../infrastructure/storage.service.js";
 import { enqueueDocumentIndex } from "../ai/ai.queue.js";
+import { serializePoll } from "../polls/polls.routes.js";
 import { randomUUID } from "node:crypto";
 export const router = Router();
+
+function formatMessageWithPoll(doc, userId) {
+  if (!doc) return doc;
+  const obj = typeof doc.toObject === "function" ? doc.toObject() : doc;
+  if (obj.pollId && typeof obj.pollId === "object" && obj.pollId.question) {
+    obj.pollId = serializePoll(obj.pollId, userId);
+  }
+  return obj;
+}
 router.get("/conversations/:id/messages", async (req, res) => {
   await membership(req.params.id, req.user._id);
   const query = {
@@ -43,6 +53,7 @@ router.get("/conversations/:id/messages", async (req, res) => {
       .sort({ seq: -1 })
       .limit(100)
       .populate("senderId", "displayName avatarKey")
+      .populate("pollId")
       .populate({
         path: "replyToId",
         select: "content recalledAt type senderId",
@@ -54,22 +65,25 @@ router.get("/conversations/:id/messages", async (req, res) => {
         return norm.includes(term);
       })
       .slice(0, 50)
-      .reverse();
+      .reverse()
+      .map((m) => formatMessageWithPoll(m, req.user._id));
     return res.json(matched);
   }
-  res.json(
-    (
-      await Message.find(query)
-        .sort({ seq: -1 })
-        .limit(50)
-        .populate("senderId", "displayName avatarKey")
-        .populate({
-          path: "replyToId",
-          select: "content recalledAt type senderId",
-          populate: { path: "senderId", select: "displayName" },
-        })
-    ).reverse(),
-  );
+  const rows = (
+    await Message.find(query)
+      .sort({ seq: -1 })
+      .limit(50)
+      .populate("senderId", "displayName avatarKey")
+      .populate("pollId")
+      .populate({
+        path: "replyToId",
+        select: "content recalledAt type senderId",
+        populate: { path: "senderId", select: "displayName" },
+      })
+  )
+    .reverse()
+    .map((m) => formatMessageWithPoll(m, req.user._id));
+  res.json(rows);
 });
 
 router.post("/conversations/:id/messages", async (req, res, next) => {
@@ -154,6 +168,37 @@ router.patch("/messages/:id", async (req, res) => {
       { returnDocument: "after" },
     );
     return res.json(updated);
+  }
+
+  // Chỉnh sửa nội dung tin nhắn văn bản (trong vòng 15 phút)
+  if ("content" in req.body) {
+    if (!same(m.senderId, req.user._id))
+      fail(403, "Chỉ người gửi mới có thể chỉnh sửa tin nhắn");
+    if (m.recalledAt) fail(409, "Không thể chỉnh sửa tin nhắn đã thu hồi");
+    if (m.type !== "text")
+      fail(422, "Chỉ hỗ trợ chỉnh sửa tin nhắn văn bản");
+    const elapsedMs = Date.now() - new Date(m.createdAt).getTime();
+    if (elapsedMs > 15 * 60 * 1000)
+      fail(403, "Chỉ có thể chỉnh sửa tin nhắn trong vòng 15 phút sau khi gửi");
+    if (
+      typeof req.body.content !== "string" ||
+      !req.body.content.trim() ||
+      req.body.content.trim().length > 10000
+    )
+      fail(422, "Nội dung tin nhắn phải từ 1 đến 10.000 ký tự");
+    const nextContent = req.body.content.trim();
+    if (nextContent === m.content) return res.json(m);
+    const now = new Date();
+    m.editHistory = [
+      ...(m.editHistory || []).slice(-19),
+      { content: m.content, editedAt: now },
+    ];
+    m.content = nextContent;
+    m.normalizedContent = normalizeVietnamese(nextContent);
+    m.editedAt = now;
+    await m.save();
+    await notify(req, m.conversationId, "message.updated", m);
+    return res.json(m);
   }
 
   // Thu hồi với cả hai bên (chỉ người gửi)
@@ -259,6 +304,15 @@ router.post("/conversations/:id/messages", async (req, res) => {
       { $inc: { nextSeq: 1 } },
       { returnDocument: "after", session },
     );
+    const isAudio = Boolean(a.mimeType && a.mimeType.startsWith("audio/"));
+    const isVoice = isAudio && (req.body.voice === true || a.durationSeconds > 0);
+    let displayContent = a.originalName;
+    if (isVoice) {
+      const totalSec = Math.max(1, Math.round(a.durationSeconds || 0));
+      const mm = Math.floor(totalSec / 60);
+      const ss = String(totalSec % 60).padStart(2, "0");
+      displayContent = `Tin nhắn thoại (${mm}:${ss})`;
+    }
     [msg] = await Message.create(
       [
         {
@@ -266,16 +320,17 @@ router.post("/conversations/:id/messages", async (req, res) => {
           senderId: req.user._id,
           seq: c.nextSeq,
           type: "attachment",
-          content: a.originalName,
-          normalizedContent: normalizeVietnamese(a.originalName),
+          content: displayContent,
+          normalizedContent: normalizeVietnamese(displayContent),
           clientMessageId: req.body.clientMessageId,
+          ...(req.body.replyToId ? { replyToId: req.body.replyToId } : {}),
         },
       ],
       { session, ordered: true },
     );
     a.messageId = msg._id;
     a.status = "attached";
-    if (c.type === "group" && c.aiEnabled) {
+    if (c.type === "group" && c.aiEnabled && !isAudio) {
       a.aiIndexStatus = "pending";
       shouldIndexFileId = a._id;
     }
@@ -327,6 +382,9 @@ router.get("/messages/:id/attachments", async (req, res) => {
 router.post("/messages/:id/forwards", async (req, res) => {
   const source = await Message.findById(req.params.id);
   if (!source || source.recalledAt) fail(404, "Not found");
+  if (source.type === "poll") {
+    fail(422, "Không thể chuyển tiếp tin nhắn bình chọn");
+  }
   await membership(source.conversationId, req.user._id);
   await membership(req.body.conversationId, req.user._id);
 

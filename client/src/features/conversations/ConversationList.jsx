@@ -47,7 +47,13 @@ function preview(conversation, currentUserId) {
     : conversation.type === "group" && conversation.lastSenderName
       ? `${conversation.lastSenderName.split(/\s+/).slice(-1)[0]}: `
       : "";
-  if (message.type === "attachment") return `${prefix}[Tệp] ${message.content}`;
+  if (message.type === "attachment") {
+    if (message.content?.startsWith("Tin nhắn thoại")) {
+      return `${prefix}🎤 ${message.content}`;
+    }
+    return `${prefix}[Tệp] ${message.content}`;
+  }
+  if (message.type === "poll") return `${prefix}📊 Bình chọn: ${message.content}`;
   return `${prefix}${message.content || "Tin nhắn hệ thống"}`;
 }
 
@@ -63,6 +69,9 @@ export default function ConversationList({
   onQueryChange,
   unreadOnly,
   onUnreadChange,
+  chatLabels = [],
+  activeLabelId = "",
+  onLabelChange,
   loading,
   error,
   onRetry,
@@ -88,8 +97,10 @@ export default function ConversationList({
   const visible = folderItems.filter(
     (c) =>
       (!unreadOnly || c.unreadCount > 0) &&
+      (!activeLabelId || (c.labelIds || []).includes(activeLabelId)) &&
       (!term || normalize(c.name || "").includes(term)),
   );
+  const labelMap = new Map((chatLabels || []).map((l) => [l.id, l]));
   const totalUnread = (stranger) =>
     items
       .filter((c) => c.stranger === stranger)
@@ -175,6 +186,32 @@ export default function ConversationList({
           <span>Chưa đọc</span>
         </label>
       </div>
+
+      {chatLabels.length > 0 && onLabelChange && (
+        <div className="zlabel-filter-strip" aria-label="Lọc theo thẻ phân loại">
+          <button
+            type="button"
+            className={`zlabel-chip ${!activeLabelId ? "is-active" : ""}`}
+            onClick={() => onLabelChange("")}
+          >
+            Tất cả
+          </button>
+          {chatLabels.map((lbl) => (
+            <button
+              key={lbl.id}
+              type="button"
+              className={`zlabel-chip ${activeLabelId === lbl.id ? "is-active" : ""}`}
+              style={{ "--zlabel-color": lbl.color }}
+              onClick={() =>
+                onLabelChange(activeLabelId === lbl.id ? "" : lbl.id)
+              }
+            >
+              <span className="zlabel-dot" />
+              {lbl.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="conversation-list-error" role="alert">
@@ -279,6 +316,23 @@ export default function ConversationList({
                         </em>
                       )}
                     </span>
+                    {c.labelIds?.length > 0 && (
+                      <span className="zconv-labels-row">
+                        {c.labelIds
+                          .map((id) => labelMap.get(id))
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((lbl) => (
+                            <span
+                              key={lbl.id}
+                              className="zconv-label-pill"
+                              style={{ "--zlabel-color": lbl.color }}
+                            >
+                              {lbl.name}
+                            </span>
+                          ))}
+                      </span>
+                    )}
                   </span>
                 </button>
 

@@ -9,11 +9,12 @@ export const Message = make(
     clientMessageId: { type: String, required: true, maxlength: 100 },
     type: {
       type: String,
-      enum: ["text", "attachment", "system", "ai"],
+      enum: ["text", "attachment", "system", "ai", "poll"],
       default: "text",
     },
     content: { type: String, maxlength: 10000, default: "" },
     normalizedContent: { type: String, maxlength: 10000, default: "" },
+    pollId: ref("Poll", false),
     aiMeta: {
       kind: String,
       prompt: String,
@@ -30,6 +31,16 @@ export const Message = make(
     replyToId: ref("Message", false),
     forwardedFromId: ref("Message", false),
     recalledAt: Date,
+    editedAt: Date,
+    editHistory: {
+      type: [
+        {
+          content: { type: String, required: true, maxlength: 10000 },
+          editedAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
     deletedForUserIds: { type: [ref("User", false)], default: [] },
     mentions: { type: [ref("User", false)], default: [] },
     reactions: {

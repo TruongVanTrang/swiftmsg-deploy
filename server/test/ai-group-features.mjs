@@ -237,7 +237,7 @@ try {
     204,
   );
 
-  // Summary for A -> 0 unread
+  // Summary for A -> 0 unread (no AiRequest card persisted; toast message returned)
   const sumA = await request(
     "POST",
     `/groups/${aiGroup._id}/ai/summaries`,
@@ -246,7 +246,8 @@ try {
     201,
   );
   assert.equal(sumA.unreadCount, 0);
-  assert.equal(sumA.request.sourceIds.length, 0);
+  assert.equal(sumA.request, null);
+  assert.ok(sumA.message.includes("Bạn đã đọc hết tin nhắn"));
 
   // Summary for C -> 2 unread (m1, m2; excludes recalled m3)
   const sumC = await request(
@@ -364,14 +365,31 @@ try {
   );
   assert.equal(qaCross.found, false);
 
-  // 5. History stored in ai_requests
-  const reqHistory = await request(
+  // 5. History stored in ai_requests (summaries are private per user)
+  const reqHistoryA = await request(
     "GET",
     `/groups/${aiGroup._id}/ai/requests`,
     null,
     a.accessToken,
   );
-  assert.ok(reqHistory.length >= 6);
+  assert.equal(
+    reqHistoryA.filter((r) => r.kind === "summary").length,
+    0,
+    "A must not see C's private summary",
+  );
+  assert.ok(reqHistoryA.length >= 4);
+
+  const reqHistoryC = await request(
+    "GET",
+    `/groups/${aiGroup._id}/ai/requests`,
+    null,
+    c.accessToken,
+  );
+  assert.equal(
+    reqHistoryC.filter((r) => r.kind === "summary").length,
+    1,
+    "C must see their own summary",
+  );
 
   console.log(
     "PASS Group AI Features: per-user unread summary, decision search with evidence, document RAG with citations, cross-group isolation and history.",

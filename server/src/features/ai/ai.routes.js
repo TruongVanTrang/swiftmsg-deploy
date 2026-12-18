@@ -3,11 +3,13 @@ import {
   Attachment,
   Conversation,
   AiRequest,
+  DocumentChunk,
+  GroupTask,
   Message,
 } from "../../models.js";
 import { fail, membership, notify } from "../../shared/chat-access.js";
 import { enqueueDocumentIndex } from "./ai.queue.js";
-import { getLlmMode } from "./llm.service.js";
+import { getLlmMode, getEmbeddingMode } from "./llm.service.js";
 import { checkRedisHealth } from "../../infrastructure/redis.js";
 import { storage } from "../../infrastructure/storage.service.js";
 import {
@@ -16,6 +18,7 @@ import {
   askGroupDocuments,
   chatWithGroupAi,
   summarizeGroupCall,
+  extractGroupTasks,
 } from "./ai.service.js";
 
 export const router = Router();
@@ -34,9 +37,26 @@ async function requireAiGroup(groupId, userId) {
 
 router.get("/groups/:id/ai/status", async (req, res) => {
   await requireAiGroup(req.params.id, req.user._id);
-  const redis = await checkRedisHealth();
+  const [redis, embeddedChunks, totalChunks] = await Promise.all([
+    checkRedisHealth(),
+    DocumentChunk.countDocuments({
+      groupId: req.params.id,
+      status: "ready",
+      "embedding.0": { $exists: true },
+    }),
+    DocumentChunk.countDocuments({
+      groupId: req.params.id,
+      status: "ready",
+    }),
+  ]);
+  const embeddingMode = getEmbeddingMode();
   res.json({
     llmMode: getLlmMode(),
+    embeddingMode,
+    retrievalMode:
+      embeddingMode !== "none" && embeddedChunks > 0 ? "hybrid" : "keyword",
+    embeddedChunks,
+    totalChunks,
     workerMode: redis === "connected" ? "bullmq" : "inline",
     redis,
     storage: storage.getDriver(),
@@ -124,7 +144,13 @@ router.post("/groups/:id/ai/documents/:fileId/reindex", async (req, res) => {
 
 router.get("/groups/:id/ai/requests", async (req, res) => {
   await requireAiGroup(req.params.id, req.user._id);
-  const rows = await AiRequest.find({ groupId: req.params.id })
+  const rows = await AiRequest.find({
+    groupId: req.params.id,
+    $or: [
+      { kind: { $ne: "summary" } },
+      { kind: "summary", requesterId: req.user._id },
+    ],
+  })
     .sort({ createdAt: -1 })
     .limit(30)
     .populate("requesterId", "displayName")
@@ -165,11 +191,28 @@ router.post("/groups/:id/ai/documents/ask", async (req, res) => {
   if (!question || question.length > 500) {
     fail(422, "Vui lòng nhập câu hỏi từ 1 đến 500 ký tự");
   }
+  const rawFileIds = req.body?.fileIds;
+  let fileIds = [];
+  if (rawFileIds !== undefined) {
+    if (!Array.isArray(rawFileIds)) {
+      fail(422, "Danh sách tài liệu chọn không hợp lệ");
+    }
+    fileIds = [...new Set(rawFileIds.map((id) => String(id).trim()).filter(Boolean))];
+    if (fileIds.length > 3) {
+      fail(422, "Chỉ được chọn tối đa 3 tài liệu cùng lúc");
+    }
+  }
+  const shareToChat = Boolean(req.body?.shareToChat);
   const output = await askGroupDocuments({
     groupId: req.params.id,
     userId: req.user._id,
     question,
+    fileIds,
+    shareToChat,
   });
+  if (output.message) {
+    await notify(req, req.params.id, "message.created", output.message);
+  }
   res.status(201).json(output);
 });
 
@@ -214,4 +257,82 @@ router.post("/groups/:id/ai/call-summary", async (req, res) => {
   });
   await notify(req, req.params.id, "message.created", output.message);
   res.status(201).json(output);
+});
+
+router.get("/groups/:id/ai/tasks", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const rows = await GroupTask.find({ groupId: req.params.id })
+    .sort({ status: 1, createdAt: -1 })
+    .limit(100)
+    .lean();
+  res.json(rows);
+});
+
+router.post("/groups/:id/ai/tasks/extract", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const output = await extractGroupTasks({
+    groupId: req.params.id,
+    userId: req.user._id,
+  });
+  res.status(201).json(output);
+});
+
+router.post("/groups/:id/ai/tasks", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const title =
+    typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  if (!title || title.length > 300) {
+    fail(422, "Tên đầu việc phải từ 1 đến 300 ký tự");
+  }
+  const assigneeName =
+    typeof req.body?.assigneeName === "string"
+      ? req.body.assigneeName.trim().slice(0, 120)
+      : "";
+  const dueText =
+    typeof req.body?.dueText === "string"
+      ? req.body.dueText.trim().slice(0, 120)
+      : "";
+  const created = await GroupTask.create({
+    groupId: req.params.id,
+    createdBy: req.user._id,
+    title,
+    assigneeName,
+    dueText,
+    status: "todo",
+    extractedByAi: false,
+  });
+  res.status(201).json(created);
+});
+
+router.patch("/groups/:id/ai/tasks/:taskId", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const task = await GroupTask.findOne({
+    _id: req.params.taskId,
+    groupId: req.params.id,
+  });
+  if (!task) fail(404, "Không tìm thấy đầu việc");
+  if (req.body?.status === "todo" || req.body?.status === "done") {
+    task.status = req.body.status;
+  }
+  if (typeof req.body?.title === "string" && req.body.title.trim()) {
+    task.title = req.body.title.trim().slice(0, 300);
+  }
+  if (typeof req.body?.assigneeName === "string") {
+    task.assigneeName = req.body.assigneeName.trim().slice(0, 120);
+  }
+  if (typeof req.body?.dueText === "string") {
+    task.dueText = req.body.dueText.trim().slice(0, 120);
+  }
+  await task.save();
+  res.json(task);
+});
+
+router.delete("/groups/:id/ai/tasks/:taskId", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const deleted = await GroupTask.findOneAndDelete({
+    _id: req.params.taskId,
+    groupId: req.params.id,
+  });
+  if (!deleted) fail(404, "Không tìm thấy đầu việc");
+  res.sendStatus(204);
 });

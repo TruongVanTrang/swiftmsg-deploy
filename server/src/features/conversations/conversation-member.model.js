@@ -17,6 +17,7 @@ export const ConversationMember = make(
     lastReadAt: Date,
     pinnedAt: Date,
     muted: { type: Boolean, default: false },
+    labelIds: { type: [String], default: [] },
   },
   [
     [{ conversationId: 1, userId: 1 }, { unique: true }],
