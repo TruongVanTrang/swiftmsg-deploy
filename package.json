@@ -10,7 +10,9 @@
     "db:init": "npm --prefix server run db:init",
     "db:start": "npm --prefix server run db:start",
     "test": "npm --prefix server test",
-    "build": "npm --prefix client run build"
+    "build": "npm --prefix client run build",
+    "build:render": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
+    "start": "npm --prefix server start"
   },
   "keywords": [],
   "author": "",

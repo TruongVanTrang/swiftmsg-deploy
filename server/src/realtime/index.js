@@ -2,10 +2,11 @@ import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import { Session, ConversationMember, User } from "../models.js";
 import { membership } from "../features/chat/chat.routes.js";
+import { createCorsOriginChecker } from "../app.js";
 export function createRealtime(server, app) {
   const io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+      origin: createCorsOriginChecker(),
       credentials: true,
     },
   });
