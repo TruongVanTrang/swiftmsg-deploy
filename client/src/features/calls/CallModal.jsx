@@ -22,6 +22,7 @@ import {
   Volume2,
   Wifi,
   AlertTriangle,
+  X,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
@@ -39,21 +40,47 @@ const FALLBACK_ICE_SERVERS = [
   { urls: "stun:stun.cloudflare.com:3478" },
 ];
 
+function serializeSdp(desc) {
+  if (!desc) return null;
+  return { type: desc.type, sdp: desc.sdp };
+}
+
+function serializeCandidate(cand) {
+  if (!cand) return null;
+  if (typeof cand.toJSON === "function") return cand.toJSON();
+  return {
+    candidate: cand.candidate,
+    sdpMid: cand.sdpMid,
+    sdpMLineIndex: cand.sdpMLineIndex,
+    usernameFragment: cand.usernameFragment,
+  };
+}
+
 // Phát âm thanh người gọi từ xa độc lập với bố cục tile/thu nhỏ/trình chiếu
 function RemoteAudioSink({ stream, onAutoplayBlocked }) {
   const audioRef = useRef(null);
+  const audioTracks =
+    stream?.getAudioTracks?.().filter((t) => t.readyState === "live") || [];
+  const trackSig = audioTracks.map((t) => `${t.id}:${t.muted}`).join(",");
 
   useEffect(() => {
     const el = audioRef.current;
-    if (!el || !stream) return;
-    el.srcObject = stream;
+    if (!el) return;
+    if (!audioTracks.length) {
+      el.srcObject = null;
+      return;
+    }
+    // Tách riêng MediaStream chỉ gồm audio để track video muted không làm chậm bộ giải mã loa
+    const audioOnly = new MediaStream(audioTracks);
+    el.srcObject = audioOnly;
     const playPromise = el.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch(() => {
         onAutoplayBlocked?.();
       });
     }
-  }, [stream, onAutoplayBlocked]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream, trackSig, onAutoplayBlocked]);
 
   return (
     <audio
@@ -61,7 +88,15 @@ function RemoteAudioSink({ stream, onAutoplayBlocked }) {
       autoPlay
       playsInline
       data-call-remote-audio="true"
-      style={{ display: "none" }}
+      onLoadedMetadata={(e) => e.currentTarget.play().catch(() => onAutoplayBlocked?.())}
+      onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
+      style={{
+        position: "fixed",
+        width: 1,
+        height: 1,
+        opacity: 0,
+        pointerEvents: "none",
+      }}
     />
   );
 }
@@ -69,6 +104,9 @@ function RemoteAudioSink({ stream, onAutoplayBlocked }) {
 // Khung phát màn hình chia sẻ kiểu Google Meet (luôn muted vì âm thanh đã phát qua RemoteAudioSink)
 function ScreenStageVideo({ stream }) {
   const videoRef = useRef(null);
+  const videoSig = (stream?.getVideoTracks?.() || [])
+    .map((t) => `${t.id}:${t.readyState}:${t.muted}`)
+    .join(",");
 
   useEffect(() => {
     const el = videoRef.current;
@@ -77,7 +115,7 @@ function ScreenStageVideo({ stream }) {
     if (stream) {
       el.play().catch(() => {});
     }
-  }, [stream]);
+  }, [stream, videoSig]);
 
   return (
     <video
@@ -87,6 +125,7 @@ function ScreenStageVideo({ stream }) {
       muted
       data-call-remote-video="true"
       onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
+      onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
       className="zcall-present-video"
     />
   );
@@ -101,18 +140,23 @@ function RemoteTile({
 }) {
   const videoRef = useRef(null);
   const tone = getAvatarTone(participant.userId || participant.displayName);
+  const videoTracks = stream?.getVideoTracks?.() || [];
+  const hasLiveVideoTrack = videoTracks.some((t) => t.readyState === "live");
+  const hasUnmutedVideo = videoTracks.some(
+    (t) => t.readyState === "live" && !t.muted,
+  );
   const hasVideo = Boolean(
-    !isPresenting &&
-      participant.camOn &&
-      stream?.getVideoTracks?.().some((t) => t.readyState === "live"),
+    !isPresenting && ((participant.camOn && hasLiveVideoTrack) || hasUnmutedVideo),
   );
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !stream || !hasVideo) return;
-    el.srcObject = stream;
-    el.play().catch(() => {});
-  }, [stream, hasVideo]);
+    if (!el) return;
+    el.srcObject = stream || null;
+    if (stream && hasLiveVideoTrack) {
+      el.play().catch(() => {});
+    }
+  }, [stream, hasLiveVideoTrack, hasVideo]);
 
   return (
     <div
@@ -120,17 +164,18 @@ function RemoteTile({
         isPresenting ? "is-presenter-tile" : ""
       }`}
     >
-      {hasVideo ? (
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          data-call-remote-video="true"
-          onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
-          className="zcall-tile-video"
-        />
-      ) : (
+      {/* Giữ thẻ video luôn mount sẵn để giải mã khung hình ngay lập tức khi track unmute */}
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        data-call-remote-video="true"
+        onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
+        onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
+        className={`zcall-tile-video ${hasVideo ? "" : "is-hidden"}`}
+      />
+      {!hasVideo && (
         <div className="zcall-tile-avatar-wrap">
           <span
             className="zcall-tile-avatar"
@@ -210,10 +255,15 @@ export default function CallModal({
   const [statusText, setStatusText] = useState("Đang kết nối cuộc gọi…");
   const [mediaConnState, setMediaConnState] = useState("idle"); // idle | connecting | connected | failed
   const [hasTurn, setHasTurn] = useState(true);
+  const [iceServerCount, setIceServerCount] = useState(FALLBACK_ICE_SERVERS.length);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagRows, setDiagRows] = useState([]);
   const [audioBlocked, setAudioBlocked] = useState(false);
 
   // AI Ghi âm cuộc hội thoại & Tóm tắt chi tiết gửi vào nhóm
-  const [aiNotesOpen, setAiNotesOpen] = useState(isGroup);
+  const [aiNotesOpen, setAiNotesOpen] = useState(() =>
+    Boolean(isGroup && (typeof window === "undefined" || window.innerWidth > 768)),
+  );
   const [speechSupported] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -242,25 +292,28 @@ export default function CallModal({
   const camOnRef = useRef(initialCamOn);
   const iceServersRef = useRef(FALLBACK_ICE_SERVERS);
   const hasTurnRef = useRef(false);
+  const iceReadyRef = useRef(Promise.resolve());
   const audioPipelineRef = useRef(null);
   const callRecorderRef = useRef(null);
   const localVideoRef = useRef(null);
   const presentStageRef = useRef(null);
 
-  // Per-peer WebRTC state maps (Perfect Negotiation + ICE Queue + Track Pool)
+  // Per-peer WebRTC state maps (Perfect Negotiation + ICE Queue + Disconnect Recovery)
   const peersRef = useRef(new Map());
   const pendingCandidatesRef = useRef(new Map());
   const makingOfferRef = useRef(new Map());
   const ignoreOfferRef = useRef(new Map());
   const iceRestartedRef = useRef(new Map());
-  const remoteTracksRef = useRef(new Map());
+  const disconnectTimersRef = useRef(new Map());
 
   const recognitionRef = useRef(null);
   const secondsRef = useRef(0);
   const participantsRef = useRef([]);
   const transcriptLinesRef = useRef([]);
   const hasSummarizedLatestRef = useRef(false);
-  const cleanedUpRef = useRef(false);
+  const mountedRef = useRef(false);
+  const joinedCallRef = useRef(false);
+  const rawStopTimerRef = useRef(null);
 
   // Giữ ref đồng bộ để gửi biên bản tự động khi kết thúc cuộc gọi
   useEffect(() => {
@@ -296,30 +349,110 @@ export default function CallModal({
   }, []);
 
   const rebuildRemoteStream = useCallback((uid) => {
-    const trackMap = remoteTracksRef.current.get(uid);
-    if (!trackMap) return;
-    const liveTracks = Array.from(trackMap.values()).filter(
-      (t) => t.readyState === "live",
-    );
-    const fresh = new MediaStream(liveTracks);
+    const pc = peersRef.current.get(uid);
+    if (!pc || pc.signalingState === "closed") return;
+    const pickBest = (kind) => {
+      const live = pc
+        .getReceivers()
+        .map((r) => r.track)
+        .filter((t) => t && t.kind === kind && t.readyState === "live");
+      if (!live.length) return null;
+      // Ưu tiên track chưa bị muted để tránh track cũ chặn khung hình <video>/<audio>
+      return live.find((t) => !t.muted) || live[live.length - 1];
+    };
+    const bestAudio = pickBest("audio");
+    const bestVideo = pickBest("video");
+    const selected = [bestAudio, bestVideo].filter(Boolean);
+    const fresh = new MediaStream(selected);
     setRemoteStreams((prev) => ({ ...prev, [uid]: fresh }));
-    if (liveTracks.some((t) => t.kind === "audio")) {
-      callRecorderRef.current?.addStream?.(uid, fresh);
+    if (bestAudio) {
+      callRecorderRef.current?.addStream?.(uid, new MediaStream([bestAudio]));
     }
   }, []);
+
+  const getActiveLocalTracks = useCallback(() => {
+    const outbound = outboundStreamRef.current;
+    const audioTrack =
+      outbound?.getAudioTracks?.().find((t) => t.readyState === "live") ||
+      rawStreamRef.current?.getAudioTracks?.().find((t) => t.readyState === "live") ||
+      null;
+    const activeScreenTrack = screenSharingRef.current
+      ? screenStreamRef.current
+          ?.getVideoTracks?.()
+          .find((t) => t.readyState === "live") || null
+      : null;
+    const activeCamTrack = camOnRef.current
+      ? rawStreamRef.current
+          ?.getVideoTracks?.()
+          .find((t) => t.readyState === "live") || null
+      : null;
+    return {
+      outbound,
+      audioTrack,
+      videoTrack: activeScreenTrack || activeCamTrack || null,
+    };
+  }, []);
+
+  // Chuẩn W3C Unified Plan:
+  // - Offerer (createMissingTransceivers=true): tạo đủ 2 transceiver audio + video (sendrecv) trước createOffer()
+  // - Answerer (createMissingTransceivers=false): gắn track trực tiếp lên transceiver đã khớp m-line SAU setRemoteDescription(offer)
+  const attachLocalTracksToPeer = useCallback(
+    async (pc, { createMissingTransceivers = false } = {}) => {
+      if (!pc || pc.signalingState === "closed") return;
+      const { outbound, audioTrack, videoTrack } = getActiveLocalTracks();
+
+      const bindKind = async (kind, track) => {
+        const transceivers = pc.getTransceivers();
+        const isKind = (tr) =>
+          tr.receiver?.track?.kind === kind || tr.sender?.track?.kind === kind;
+        // Ưu tiên transceiver đã được gắn mid từ SDP Offer để tránh transceiver mồ côi
+        const matched =
+          transceivers.find((tr) => tr.mid != null && isKind(tr)) ||
+          transceivers.find((tr) => isKind(tr));
+
+        if (matched) {
+          if (matched.direction !== "sendrecv") {
+            matched.direction = "sendrecv";
+          }
+          if (outbound && typeof matched.sender?.setStreams === "function") {
+            try {
+              matched.sender.setStreams(outbound);
+            } catch {
+              // ignore on browsers without setStreams
+            }
+          }
+          if (matched.sender && matched.sender.track !== track) {
+            await matched.sender.replaceTrack(track || null);
+          }
+        } else if (createMissingTransceivers) {
+          if (track && outbound) {
+            pc.addTrack(track, outbound);
+          } else {
+            pc.addTransceiver(kind, { direction: "sendrecv" });
+          }
+        }
+      };
+
+      await bindKind("audio", audioTrack);
+      await bindKind("video", videoTrack);
+    },
+    [getActiveLocalTracks],
+  );
 
   const sendOfferToPeer = useCallback(
     async (uid, pc, { iceRestart = false } = {}) => {
       if (!pc || pc.signalingState === "closed") return;
       try {
         makingOfferRef.current.set(uid, true);
-        const offer = await pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+        const offer = await pc.createOffer(
+          iceRestart ? { iceRestart: true } : undefined,
+        );
         if (pc.signalingState !== "stable" && !iceRestart) return;
         await pc.setLocalDescription(offer);
         socket.emit("call.signal", {
           conversationId,
           targetUserId: uid,
-          data: { sdp: pc.localDescription },
+          data: { sdp: serializeSdp(pc.localDescription) },
         });
       } catch {
         // ignore transient negotiation race
@@ -343,7 +476,7 @@ export default function CallModal({
     }
   }, []);
 
-  // Khởi tạo RTCPeerConnection với sẵn audio + video sendrecv transceiver + TURN + Perfect Negotiation
+  // Khởi tạo RTCPeerConnection sạch chuẩn W3C Unified Plan (chưa gắn transceiver trước khi xác định Offerer/Answerer)
   const createPeerConnection = useCallback(
     (targetUserId) => {
       const uid = String(targetUserId);
@@ -355,105 +488,90 @@ export default function CallModal({
         iceCandidatePoolSize: 4,
       });
 
-      const outbound = outboundStreamRef.current;
-      const audioTrack = outbound?.getAudioTracks?.()[0] || null;
-      const activeScreenTrack = screenSharingRef.current
-        ? screenStreamRef.current
-            ?.getVideoTracks?.()
-            .find((t) => t.readyState === "live") || null
-        : null;
-      const activeCamTrack = camOnRef.current
-        ? rawStreamRef.current
-            ?.getVideoTracks?.()
-            .find((t) => t.readyState === "live") || null
-        : null;
-      const videoTrack = activeScreenTrack || activeCamTrack || null;
-
-      // Luôn tạo sẵn cả 2 transceiver audio + video (sendrecv) từ đầu
-      // để khi bật camera hoặc bấm chia sẻ màn hình chỉ cần replaceTrack tức thì!
-      if (audioTrack && outbound) {
-        pc.addTrack(audioTrack, outbound);
-      } else {
-        pc.addTransceiver("audio", { direction: "sendrecv" });
-      }
-
-      if (videoTrack && outbound) {
-        pc.addTrack(videoTrack, outbound);
-      } else {
-        pc.addTransceiver("video", { direction: "sendrecv" });
-      }
-
       pc.onicecandidate = (e) => {
         if (e.candidate) {
           socket.emit("call.signal", {
             conversationId,
             targetUserId: uid,
-            data: {
-              candidate:
-                typeof e.candidate.toJSON === "function"
-                  ? e.candidate.toJSON()
-                  : e.candidate,
-            },
+            data: { candidate: serializeCandidate(e.candidate) },
           });
         }
       };
 
       pc.ontrack = (e) => {
-        let trackMap = remoteTracksRef.current.get(uid);
-        if (!trackMap) {
-          trackMap = new Map();
-          remoteTracksRef.current.set(uid, trackMap);
-        }
-        const incomingTracks =
-          e.streams?.[0]?.getTracks?.()?.length > 0
-            ? e.streams[0].getTracks()
-            : [e.track];
-
-        for (const track of incomingTracks) {
-          if (!track) continue;
-          // Thay thế track cũ cùng kind đã ended để không giữ track chết
-          for (const [tid, oldTrack] of trackMap.entries()) {
-            if (oldTrack.kind === track.kind && oldTrack.readyState !== "live") {
-              trackMap.delete(tid);
-            }
-          }
-          trackMap.set(track.id, track);
+        const track = e.track;
+        if (track) {
+          track.onmute = () => rebuildRemoteStream(uid);
           track.onunmute = () => rebuildRemoteStream(uid);
-          track.onended = () => {
-            trackMap.delete(track.id);
-            rebuildRemoteStream(uid);
-          };
+          track.onended = () => rebuildRemoteStream(uid);
         }
         rebuildRemoteStream(uid);
       };
 
-      pc.oniceconnectionstatechange = () => {
-        const st = pc.iceConnectionState;
-        if (st === "connected" || st === "completed") {
+      const clearDisconnectTimer = () => {
+        const timer = disconnectTimersRef.current.get(uid);
+        if (timer) {
+          clearTimeout(timer);
+          disconnectTimersRef.current.delete(uid);
+        }
+      };
+
+      const handleConnStateChange = () => {
+        const iceSt = pc.iceConnectionState;
+        const connSt = pc.connectionState;
+        if (
+          iceSt === "connected" ||
+          iceSt === "completed" ||
+          connSt === "connected"
+        ) {
+          clearDisconnectTimer();
           iceRestartedRef.current.set(uid, false);
           setMediaConnState("connected");
           setStatusText("Đã kết nối âm thanh & hình ảnh");
           setCallError("");
-        } else if (st === "checking" || st === "new") {
-          setMediaConnState((prev) => (prev === "connected" ? prev : "connecting"));
-        } else if (st === "disconnected") {
-          setMediaConnState("connecting");
-          setStatusText("Đường truyền không ổn định — đang kết nối lại…");
-        } else if (st === "failed") {
+          rebuildRemoteStream(uid);
+        } else if (iceSt === "failed" || connSt === "failed") {
+          clearDisconnectTimer();
           if (!iceRestartedRef.current.get(uid)) {
             iceRestartedRef.current.set(uid, true);
-            setStatusText("Đang thử thiết lập lại đường truyền media…");
+            setMediaConnState("connecting");
+            setStatusText("Đang thiết lập lại đường truyền media qua TURN…");
             sendOfferToPeer(uid, pc, { iceRestart: true });
           } else {
             setMediaConnState("failed");
             setCallError(
               hasTurnRef.current
-                ? "Không thể kết nối luồng âm thanh/hình ảnh. Vui lòng kiểm tra mạng và thử gọi lại."
-                : "Kết nối media bị chặn bởi NAT/Firewall khác mạng (thiếu TURN Server). Hãy thêm METERED_TURN_URL trên Render.",
+                ? "Không thể kết nối luồng âm thanh/hình ảnh. Hãy bấm vào biểu tượng sóng mạng phía trên → Kết nối lại media."
+                : "Kết nối media bị chặn bởi NAT/Firewall khác mạng (thiếu TURN Server). Hãy kiểm tra METERED_TURN_URL trên Render.",
             );
           }
+        } else if (iceSt === "disconnected" || connSt === "disconnected") {
+          setMediaConnState("connecting");
+          setStatusText("Đường truyền không ổn định — đang kết nối lại…");
+          if (!disconnectTimersRef.current.has(uid)) {
+            disconnectTimersRef.current.set(
+              uid,
+              setTimeout(() => {
+                disconnectTimersRef.current.delete(uid);
+                if (
+                  pc.signalingState !== "closed" &&
+                  (pc.iceConnectionState === "disconnected" ||
+                    pc.connectionState === "disconnected")
+                ) {
+                  sendOfferToPeer(uid, pc, { iceRestart: true });
+                }
+              }, 4000),
+            );
+          }
+        } else if (iceSt === "checking" || iceSt === "new") {
+          setMediaConnState((prev) =>
+            prev === "connected" ? prev : "connecting",
+          );
         }
       };
+
+      pc.oniceconnectionstatechange = handleConnStateChange;
+      pc.onconnectionstatechange = handleConnStateChange;
 
       peersRef.current.set(uid, pc);
       return pc;
@@ -461,16 +579,19 @@ export default function CallModal({
     [conversationId, rebuildRemoteStream, sendOfferToPeer],
   );
 
-  const cleanupMedia = useCallback(() => {
-    if (cleanedUpRef.current) return;
-    cleanedUpRef.current = true;
+  const cleanupMedia = useCallback(({ stopRawTracks = true } = {}) => {
     try {
       recognitionRef.current?.stop();
     } catch {
       // ignore
     }
+    recognitionRef.current = null;
     callRecorderRef.current?.dispose?.();
     callRecorderRef.current = null;
+    for (const timer of disconnectTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    disconnectTimersRef.current.clear();
     for (const pc of peersRef.current.values()) {
       try {
         pc.close();
@@ -483,12 +604,18 @@ export default function CallModal({
     makingOfferRef.current.clear();
     ignoreOfferRef.current.clear();
     iceRestartedRef.current.clear();
-    remoteTracksRef.current.clear();
     audioPipelineRef.current?.dispose?.();
-    screenStreamRef.current?.getTracks?.().forEach((t) => t.stop());
-    screenStreamRef.current = null;
-    rawStreamRef.current?.getTracks?.().forEach((t) => t.stop());
-    outboundStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+    audioPipelineRef.current = null;
+    if (stopRawTracks) {
+      if (rawStopTimerRef.current) {
+        clearTimeout(rawStopTimerRef.current);
+        rawStopTimerRef.current = null;
+      }
+      screenStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+      rawStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+      outboundStreamRef.current = null;
+    }
   }, []);
 
   const syncVideoTrackToPeers = useCallback(
@@ -506,28 +633,37 @@ export default function CallModal({
       for (const [targetId, pc] of peersRef.current.entries()) {
         if (pc.signalingState === "closed") continue;
         try {
-          const videoTransceiver = pc
-            .getTransceivers()
-            .find(
-              (tr) =>
-                tr.sender?.track?.kind === "video" ||
-                tr.receiver?.track?.kind === "video",
-            );
+          const transceivers = pc.getTransceivers();
+          const isVideo = (tr) =>
+            tr.receiver?.track?.kind === "video" ||
+            tr.sender?.track?.kind === "video";
+          const videoTransceiver =
+            transceivers.find((tr) => tr.mid != null && isVideo(tr)) ||
+            transceivers.find((tr) => isVideo(tr));
           const videoSender =
             videoTransceiver?.sender ||
             pc.getSenders().find((s) => s.track?.kind === "video");
 
           if (videoSender) {
-            if (
+            const needsNegotiation = Boolean(
               videoTransceiver &&
-              nextVideoTrack &&
-              videoTransceiver.direction !== "sendrecv"
-            ) {
+                nextVideoTrack &&
+                videoTransceiver.direction !== "sendrecv" &&
+                videoTransceiver.direction !== "sendonly",
+            );
+            if (needsNegotiation) {
               videoTransceiver.direction = "sendrecv";
-              await videoSender.replaceTrack(nextVideoTrack);
+            }
+            if (outbound && typeof videoSender.setStreams === "function") {
+              try {
+                videoSender.setStreams(outbound);
+              } catch {
+                // ignore
+              }
+            }
+            await videoSender.replaceTrack(nextVideoTrack || null);
+            if (needsNegotiation) {
               await sendOfferToPeer(targetId, pc);
-            } else {
-              await videoSender.replaceTrack(nextVideoTrack || null);
             }
           } else if (nextVideoTrack && outbound) {
             pc.addTrack(nextVideoTrack, outbound);
@@ -540,6 +676,35 @@ export default function CallModal({
     },
     [sendOfferToPeer],
   );
+
+  const forceReconnectMedia = useCallback(async () => {
+    unlockRemotePlayback();
+    setCallError("");
+    setMediaConnState("connecting");
+    setStatusText("Đang thiết lập lại đường truyền âm thanh & hình ảnh…");
+    const targetIds = new Set(peersRef.current.keys());
+    for (const p of participantsRef.current) {
+      const pid = String(p.userId);
+      if (pid !== myUserId) targetIds.add(pid);
+    }
+    if (!targetIds.size) {
+      pushToast("Chưa có người nhận trong phòng gọi", "info");
+      return;
+    }
+    for (const uid of targetIds) {
+      const pc = createPeerConnection(uid);
+      iceRestartedRef.current.set(uid, false);
+      await attachLocalTracksToPeer(pc, { createMissingTransceivers: true });
+      await sendOfferToPeer(uid, pc, { iceRestart: true });
+    }
+    pushToast("Đã gửi yêu cầu kết nối lại âm thanh & camera", "info");
+  }, [
+    attachLocalTracksToPeer,
+    createPeerConnection,
+    myUserId,
+    sendOfferToPeer,
+    unlockRemotePlayback,
+  ]);
 
   const stopScreenShare = useCallback(
     async ({ silent = false } = {}) => {
@@ -668,7 +833,12 @@ export default function CallModal({
 
   // Khởi tạo cuộc gọi: Lấy TURN/ICE -> gắn listeners -> khởi chạy audio/recorder -> emit call.start
   useEffect(() => {
-    cleanedUpRef.current = false;
+    mountedRef.current = true;
+    joinedCallRef.current = false;
+    if (rawStopTimerRef.current) {
+      clearTimeout(rawStopTimerRef.current);
+      rawStopTimerRef.current = null;
+    }
     let cancelled = false;
     let rafId = null;
     let fallbackConnectTimer = null;
@@ -729,8 +899,11 @@ export default function CallModal({
       if (String(cid) !== conversationId || !participant) return;
       const targetId = String(participant.userId);
       if (targetId === myUserId) return;
+      await iceReadyRef.current;
+      if (cancelled) return;
       setMediaConnState((prev) => (prev === "connected" ? prev : "connecting"));
       const pc = createPeerConnection(targetId);
+      await attachLocalTracksToPeer(pc, { createMissingTransceivers: true });
       await sendOfferToPeer(targetId, pc);
     };
 
@@ -738,6 +911,8 @@ export default function CallModal({
       if (String(cid) !== conversationId || !fromUserId || !data) return;
       const uid = String(fromUserId);
       if (uid === myUserId) return;
+      await iceReadyRef.current;
+      if (cancelled) return;
       const pc = createPeerConnection(uid);
       const polite = myUserId < uid;
 
@@ -765,13 +940,16 @@ export default function CallModal({
           await flushPendingCandidates(uid, pc);
 
           if (isOffer) {
+            // Quan trọng theo chuẩn Unified Plan: gắn local audio/video track SAU setRemoteDescription(offer)
+            await attachLocalTracksToPeer(pc, { createMissingTransceivers: false });
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
             socket.emit("call.signal", {
               conversationId,
               targetUserId: uid,
-              data: { sdp: pc.localDescription },
+              data: { sdp: serializeSdp(pc.localDescription) },
             });
+            rebuildRemoteStream(uid);
           }
         } else if (data.candidate) {
           if (ignoreOfferRef.current.get(uid)) return;
@@ -791,6 +969,11 @@ export default function CallModal({
     const onPeerLeft = ({ conversationId: cid, userId: leftId } = {}) => {
       if (String(cid) !== conversationId || !leftId) return;
       const uid = String(leftId);
+      const dTimer = disconnectTimersRef.current.get(uid);
+      if (dTimer) {
+        clearTimeout(dTimer);
+        disconnectTimersRef.current.delete(uid);
+      }
       const pc = peersRef.current.get(uid);
       if (pc) {
         pc.close();
@@ -800,7 +983,6 @@ export default function CallModal({
       makingOfferRef.current.delete(uid);
       ignoreOfferRef.current.delete(uid);
       iceRestartedRef.current.delete(uid);
-      remoteTracksRef.current.delete(uid);
       callRecorderRef.current?.removeStream?.(uid);
       setRemoteStreams((prev) => {
         const next = { ...prev };
@@ -832,28 +1014,37 @@ export default function CallModal({
     socket.on("call.rejected", onRejected);
     socket.on("call.transcript", onTranscript);
 
-    const bootstrapCall = async () => {
-      // Lấy danh sách ICE/TURN Server từ backend (tối đa 3.5s)
+    const icePromise = (async () => {
+      // Lấy danh sách ICE/TURN Server từ backend (tối đa 5s cho Render cold/network)
       try {
         const iceRes = await api.get("/calls/ice-servers", {
-          timeout: 3500,
+          timeout: 5000,
           silentLoader: true,
         });
         if (!cancelled && Array.isArray(iceRes?.iceServers) && iceRes.iceServers.length) {
           iceServersRef.current = iceRes.iceServers;
           hasTurnRef.current = Boolean(iceRes.hasTurn);
           setHasTurn(Boolean(iceRes.hasTurn));
+          setIceServerCount(iceRes.iceServers.length);
+          return;
         }
       } catch {
-        if (!cancelled) {
-          iceServersRef.current = FALLBACK_ICE_SERVERS;
-          hasTurnRef.current = false;
-          setHasTurn(false);
-        }
+        // fallback STUN bên dưới
       }
+      if (!cancelled) {
+        iceServersRef.current = FALLBACK_ICE_SERVERS;
+        hasTurnRef.current = false;
+        setHasTurn(false);
+        setIceServerCount(FALLBACK_ICE_SERVERS.length);
+      }
+    })();
+    iceReadyRef.current = icePromise;
 
+    const bootstrapCall = async () => {
+      await icePromise;
       if (cancelled) return;
 
+      joinedCallRef.current = true;
       socket.emit(
         "call.start",
         {
@@ -884,13 +1075,16 @@ export default function CallModal({
             (p) => String(p.userId) !== myUserId,
           );
           if (existingOthers.length > 0) {
-            fallbackConnectTimer = setTimeout(() => {
+            fallbackConnectTimer = setTimeout(async () => {
               if (cancelled) return;
               for (const peer of existingOthers) {
                 const pid = String(peer.userId);
                 if (!peersRef.current.has(pid)) {
                   const pc = createPeerConnection(pid);
-                  sendOfferToPeer(pid, pc);
+                  await attachLocalTracksToPeer(pc, {
+                    createMissingTransceivers: true,
+                  });
+                  await sendOfferToPeer(pid, pc);
                 }
               }
             }, 1400);
@@ -903,6 +1097,7 @@ export default function CallModal({
 
     return () => {
       cancelled = true;
+      mountedRef.current = false;
       if (rafId) cancelAnimationFrame(rafId);
       if (fallbackConnectTimer) clearTimeout(fallbackConnectTimer);
       socket.off("call.state", onCallState);
@@ -911,8 +1106,21 @@ export default function CallModal({
       socket.off("call.peer-left", onPeerLeft);
       socket.off("call.rejected", onRejected);
       socket.off("call.transcript", onTranscript);
-      socket.emit("call.leave", { conversationId });
-      cleanupMedia();
+      if (joinedCallRef.current) {
+        socket.emit("call.leave", { conversationId });
+        joinedCallRef.current = false;
+      }
+      // Không dừng rawStream ngay lập tức để React StrictMode dev remount giữ nguyên camera/mic sống;
+      // nếu unmount thật sau 120ms thì tự động giải phóng thiết bị!
+      cleanupMedia({ stopRawTracks: false });
+      rawStopTimerRef.current = setTimeout(() => {
+        if (!mountedRef.current) {
+          screenStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+          screenStreamRef.current = null;
+          rawStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+          outboundStreamRef.current = null;
+        }
+      }, 120);
     };
   }, [
     conversationId,
@@ -923,10 +1131,95 @@ export default function CallModal({
     isGroup,
     myUserId,
     createPeerConnection,
+    attachLocalTracksToPeer,
     sendOfferToPeer,
     flushPendingCandidates,
+    rebuildRemoteStream,
     cleanupMedia,
   ]);
+
+  // Thu thập thông số WebRTC trực tiếp khi người dùng mở bảng chẩn đoán kết nối
+  useEffect(() => {
+    if (!diagOpen) return;
+    let alive = true;
+    const collect = async () => {
+      const rows = [];
+      for (const [uid, pc] of peersRef.current.entries()) {
+        const peerName =
+          participantsRef.current.find((p) => String(p.userId) === uid)
+            ?.displayName || "Đối phương";
+        let pathType = "Chưa có đường truyền";
+        let rttMs = null;
+        let rxAudioKb = 0;
+        let rxVideoKb = 0;
+        let txAudioKb = 0;
+        let txVideoKb = 0;
+
+        try {
+          const stats = await pc.getStats();
+          let selectedPair = null;
+          const candidates = new Map();
+          stats.forEach((report) => {
+            if (
+              report.type === "local-candidate" ||
+              report.type === "remote-candidate"
+            ) {
+              candidates.set(report.id, report);
+            } else if (
+              report.type === "candidate-pair" &&
+              (report.nominated || report.state === "succeeded")
+            ) {
+              if (!selectedPair || report.nominated) selectedPair = report;
+            } else if (report.type === "inbound-rtp") {
+              const kb = Math.round((report.bytesReceived || 0) / 1024);
+              if (report.kind === "audio") rxAudioKb += kb;
+              if (report.kind === "video") rxVideoKb += kb;
+            } else if (report.type === "outbound-rtp") {
+              const kb = Math.round((report.bytesSent || 0) / 1024);
+              if (report.kind === "audio") txAudioKb += kb;
+              if (report.kind === "video") txVideoKb += kb;
+            }
+          });
+          if (selectedPair) {
+            const loc = candidates.get(selectedPair.localCandidateId);
+            const rem = candidates.get(selectedPair.remoteCandidateId);
+            const locType = loc?.candidateType || "?";
+            const remType = rem?.candidateType || "?";
+            const isRelay = locType === "relay" || remType === "relay";
+            pathType = isRelay
+              ? `TURN Relay (${locType} ↔ ${remType})`
+              : `Trực tiếp (${locType} ↔ ${remType})`;
+            if (typeof selectedPair.currentRoundTripTime === "number") {
+              rttMs = Math.round(selectedPair.currentRoundTripTime * 1000);
+            }
+          }
+        } catch {
+          // ignore stats read error
+        }
+
+        rows.push({
+          uid,
+          peerName,
+          iceState: pc.iceConnectionState,
+          connState: pc.connectionState || pc.iceConnectionState,
+          sigState: pc.signalingState,
+          pathType,
+          rttMs,
+          rxAudioKb,
+          rxVideoKb,
+          txAudioKb,
+          txVideoKb,
+        });
+      }
+      if (alive) setDiagRows(rows);
+    };
+    collect();
+    const timer = setInterval(collect, 2000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [diagOpen]);
 
   // Đồng bộ gắn video preview camera khi bật cam, đổi bố cục trình chiếu hoặc phóng to/thu nhỏ
   useEffect(() => {
@@ -1213,8 +1506,9 @@ export default function CallModal({
       }
     }
 
+    joinedCallRef.current = false;
     socket.emit("call.leave", { conversationId });
-    cleanupMedia();
+    cleanupMedia({ stopRawTracks: true });
     onEnded?.();
 
     if (shouldAutoSummarize && (finalAudioBlob || finalLines.length > 0)) {
@@ -1415,27 +1709,36 @@ export default function CallModal({
                 </div>
               </div>
               <div className="zcall-topbar-right">
-                {remotePeers.length > 0 && (
-                  <span
-                    className={`zcall-conn-badge is-${mediaConnState}`}
-                    title={
-                      hasTurn
-                        ? "Đã bật TURN Relay xuyên mạng NAT/Firewall"
-                        : "Chưa cấu hình TURN Server (chỉ dùng STUN)"
-                    }
-                  >
-                    {mediaConnState === "failed" ? (
-                      <AlertTriangle size={12} />
-                    ) : (
-                      <Wifi size={12} />
-                    )}
-                    {mediaConnState === "connected"
-                      ? "Media ổn định"
-                      : mediaConnState === "failed"
-                        ? "Lỗi kết nối media"
-                        : "Đang bắt tay media…"}
+                <button
+                  type="button"
+                  className={`zcall-conn-badge is-${
+                    remotePeers.length === 0
+                      ? hasTurn
+                        ? "ready"
+                        : "failed"
+                      : mediaConnState
+                  }`}
+                  title="Bấm để xem chẩn đoán TURN/WebRTC & kết nối lại media"
+                  onClick={() => setDiagOpen((v) => !v)}
+                >
+                  {mediaConnState === "failed" ||
+                  (remotePeers.length === 0 && !hasTurn) ? (
+                    <AlertTriangle size={12} />
+                  ) : (
+                    <Wifi size={12} />
+                  )}
+                  <span className="zcall-conn-badge-text">
+                    {remotePeers.length === 0
+                      ? hasTurn
+                        ? "TURN sẵn sàng"
+                        : "Thiếu TURN"
+                      : mediaConnState === "connected"
+                        ? "Media ổn định"
+                        : mediaConnState === "failed"
+                          ? "Lỗi kết nối media"
+                          : "Đang bắt tay media…"}
                   </span>
-                )}
+                </button>
                 {isGroup && aiAudioRecording && (
                   <span className="zcall-ai-rec-pill" title="AI đang ghi nhận âm thanh cuộc gọi để tóm tắt chi tiết">
                     <i />
@@ -1458,6 +1761,91 @@ export default function CallModal({
                 </button>
               </div>
             </header>
+
+            {/* Bảng chẩn đoán WebRTC / TURN trực tiếp (1 chạm để kiểm tra Production) */}
+            {diagOpen && (
+              <div className="zcall-diag-popover" role="region" aria-label="Chẩn đoán đường truyền cuộc gọi">
+                <div className="zcall-diag-head">
+                  <strong>
+                    <Wifi size={14} />
+                    Chẩn đoán WebRTC &amp; TURN
+                  </strong>
+                  <button
+                    type="button"
+                    className="zcall-diag-close"
+                    aria-label="Đóng bảng chẩn đoán"
+                    onClick={() => setDiagOpen(false)}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="zcall-diag-summary">
+                  <span>
+                    TURN Server:{" "}
+                    <b className={hasTurn ? "is-ok" : "is-warn"}>
+                      {hasTurn
+                        ? `Đã bật (${iceServerCount} máy chủ ICE)`
+                        : `Chưa bật (chỉ ${iceServerCount} STUN)`}
+                    </b>
+                  </span>
+                  {!hasTurn && (
+                    <small className="zcall-diag-hint">
+                      Kiểm tra lại biến môi trường METERED_TURN_URL trên Render (chỉ dán URL bắt đầu bằng https://…).
+                    </small>
+                  )}
+                </div>
+                {diagRows.length === 0 ? (
+                  <p className="zcall-diag-empty">
+                    Đang chờ đối phương vào phòng để thiết lập phiên WebRTC…
+                  </p>
+                ) : (
+                  <div className="zcall-diag-list">
+                    {diagRows.map((row) => (
+                      <div key={row.uid} className="zcall-diag-peer">
+                        <div className="zcall-diag-peer-top">
+                          <b>{row.peerName}</b>
+                          <span className={`zcall-diag-pill is-${row.iceState}`}>
+                            ICE: {row.iceState} · {row.sigState}
+                          </span>
+                        </div>
+                        <div className="zcall-diag-metrics">
+                          <span>
+                            Đường truyền: <b>{row.pathType}</b>
+                            {row.rttMs != null ? ` · ${row.rttMs} ms` : ""}
+                          </span>
+                          <span>
+                            Nhận về: <b>Loa {row.rxAudioKb} KB</b> ·{" "}
+                            <b>Video {row.rxVideoKb} KB</b>
+                          </span>
+                          <span>
+                            Gửi đi: <b>Mic {row.txAudioKb} KB</b> ·{" "}
+                            <b>Video {row.txVideoKb} KB</b>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="zcall-diag-actions">
+                  <button
+                    type="button"
+                    className="zcall-diag-btn"
+                    onClick={forceReconnectMedia}
+                  >
+                    <RefreshCw size={13} />
+                    Kết nối lại media
+                  </button>
+                  <button
+                    type="button"
+                    className="zcall-diag-btn is-secondary"
+                    onClick={unlockRemotePlayback}
+                  >
+                    <Volume2 size={13} />
+                    Kích hoạt loa/video
+                  </button>
+                </div>
+              </div>
+            )}
 
             {audioBlocked && (
               <div className="zcall-audio-unlock-bar">
@@ -1763,6 +2151,14 @@ export default function CallModal({
                     vào nhóm
                   </small>
                 </div>
+                <button
+                  type="button"
+                  className="zcall-top-btn zcall-ai-close-btn"
+                  aria-label="Đóng bảng AI Thư ký"
+                  onClick={() => setAiNotesOpen(false)}
+                >
+                  <X size={16} />
+                </button>
               </div>
 
               <div className="zcall-ai-rec-bar">

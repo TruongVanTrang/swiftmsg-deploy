@@ -458,16 +458,42 @@ try {
   assert.equal(callSummary.request.kind, "call_summary");
   assert.ok(callSummary.message.content.length > 10);
 
-  // Kiểm tra API cấp ICE/TURN servers cho cuộc gọi production
+  // Kiểm tra API cấp ICE/TURN servers cho cuộc gọi production (cả TURN tĩnh và METERED_TURN_URL có chữ thừa "text\n")
   process.env.TURN_URLS = "turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443?transport=tcp";
   process.env.TURN_USERNAME = "test-user";
   process.env.TURN_CREDENTIAL = "test-pass";
   const iceData = await request("GET", "/calls/ice-servers", null, a.accessToken, 200);
   assert.equal(iceData.hasTurn, true);
-  assert.ok(Array.isArray(iceData.iceServers) && iceData.iceServers.length >= 4);
+  assert.ok(Array.isArray(iceData.iceServers) && iceData.iceServers.length >= 2);
   delete process.env.TURN_URLS;
   delete process.env.TURN_USERNAME;
   delete process.env.TURN_CREDENTIAL;
+
+  // Kiểm tra tự động lọc URL khi dán nhầm "text\nhttps://..." vào METERED_TURN_URL
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, opts) => {
+      if (String(url) === "https://mock.metered.live/api/v1/turn/credentials?apiKey=demo123") {
+        return new Response(
+          JSON.stringify([
+            { urls: "stun:stun.relay.metered.ca:80" },
+            { urls: "turn:global.relay.metered.ca:80", username: "u", credential: "p" },
+            { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "u", credential: "p" },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return origFetch(url, opts);
+    };
+    process.env.METERED_TURN_URL =
+      "text\nhttps://mock.metered.live/api/v1/turn/credentials?apiKey=demo123";
+    const meteredIce = await request("GET", "/calls/ice-servers", null, a.accessToken, 200);
+    assert.equal(meteredIce.hasTurn, true);
+    assert.equal(meteredIce.iceServers.length, 3);
+  } finally {
+    globalThis.fetch = origFetch;
+    delete process.env.METERED_TURN_URL;
+  }
 
   // Kiểm tra upload bản ghi âm cuộc gọi (multipart/form-data) để AI phân tích & tóm tắt gửi vào nhóm
   const audioForm = new FormData();

@@ -1,0 +1,912 @@
+/* ==========================================================================
+   SwiftMsg — Zalo Mobile App Experience (<= 768px)
+   Desktop (> 768px) hoàn toàn không bị ảnh hưởng.
+   Hỗ trợ đồng bộ cả Light Mode (Google Chat Emerald) & Dark Mode.
+   ========================================================================== */
+
+/* Desktop defaults cho các thành phần chỉ hiện trên Mobile */
+.zrail-mobile-label {
+  display: none;
+}
+
+.zcall-ai-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.zcall-ai-close-btn {
+  display: none;
+  flex-shrink: 0;
+}
+
+@keyframes smSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   MOBILE VIEWPORT (<= 768px) — ZALO MOBILE APP LAYOUT
+   ========================================================================== */
+@media (max-width: 768px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  /* Tránh iOS Safari tự zoom khi chạm vào ô nhập liệu */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .shell.zshell {
+    flex-direction: column;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-width: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ---------- 1. Zalo Mobile Bottom Tab Bar (Tin nhắn | Danh bạ | Tối/Sáng | Cá nhân) ---------- */
+  .navigation-rail.zrail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100% !important;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 2px;
+    border-right: 0;
+    border-top: 1px solid var(--gc-border);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -2px 14px rgba(11, 34, 24, 0.07);
+    z-index: 35;
+  }
+
+  /* Ẩn logo & avatar desktop khỏi bottom bar, dùng 4 tab gọn như Zalo Mobile */
+  .navigation-rail.zrail .zrail-brand,
+  .navigation-rail.zrail .rail-avatar {
+    display: none !important;
+  }
+
+  /* Đưa 2 nút trong .rail-bottom thành flex item ngang hàng trực tiếp */
+  .navigation-rail.zrail .rail-bottom {
+    display: contents;
+  }
+
+  .navigation-rail.zrail > button,
+  .navigation-rail.zrail .rail-bottom > button {
+    flex: 1;
+    width: auto !important;
+    height: 50px !important;
+    margin: 0 !important;
+    padding: 4px 2px !important;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    position: relative;
+    color: #5d7469;
+    background: transparent;
+  }
+
+  .navigation-rail.zrail > button svg,
+  .navigation-rail.zrail .rail-bottom > button svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .zrail-mobile-label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+  }
+
+  .navigation-rail.zrail > button.rail-active,
+  .navigation-rail.zrail .rail-bottom > button.rail-active {
+    background: transparent;
+    color: var(--gc-primary);
+    box-shadow: none;
+  }
+
+  .navigation-rail.zrail > button.rail-active svg,
+  .navigation-rail.zrail .rail-bottom > button.rail-active svg {
+    transform: translateY(-1px);
+  }
+
+  .navigation-rail.zrail .rail-badge {
+    top: 2px;
+    right: calc(50% - 22px);
+    min-width: 17px;
+    height: 17px;
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  /* Ẩn Bottom Tab Bar khi đang mở cuộc trò chuyện (full-screen chat kiểu Zalo) */
+  .zshell.has-active-chat:not(.is-profile-page) .navigation-rail.zrail {
+    display: none !important;
+  }
+
+  /* ---------- 2. Màn hình Danh sách Tin nhắn chuẩn Zalo Mobile ---------- */
+  .zlist {
+    width: 100% !important;
+    height: 100%;
+    border-right: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Thanh tìm kiếm trên cùng nền xanh thương hiệu đặc trưng Zalo Mobile */
+  .zlist-search {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px !important;
+    background: linear-gradient(135deg, #00894b 0%, #00a558 100%);
+    gap: 6px;
+    box-shadow: 0 2px 10px rgba(0, 107, 55, 0.16);
+  }
+
+  .zlist-search .search-field {
+    background: rgba(255, 255, 255, 0.2) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+    height: 38px;
+    border-radius: 999px;
+  }
+
+  .zlist-search .search-field:focus-within {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.55) !important;
+    box-shadow: none !important;
+  }
+
+  .zlist-search .search-field svg,
+  .zlist-search .search-field input,
+  .zlist-search .search-field .clear-search {
+    color: #ffffff !important;
+  }
+
+  .zlist-search .search-field input::placeholder {
+    color: rgba(255, 255, 255, 0.84) !important;
+  }
+
+  .zlist-search > .icon-button {
+    width: 36px;
+    height: 36px;
+    color: #ffffff !important;
+    background: transparent !important;
+  }
+
+  .zlist-search > .icon-button:active {
+    background: rgba(255, 255, 255, 0.22) !important;
+  }
+
+  /* Thanh lọc Chat chính / Người lạ / Chưa đọc gọn gàng */
+  .zlist-filter-bar {
+    padding: 0 14px;
+    min-height: 44px;
+  }
+
+  .zlist-filter-bar .tabs button {
+    font-size: 14px;
+    padding: 11px 0;
+  }
+
+  /* Danh sách hội thoại dạng danh sách chạm mượt kiểu Zalo Mobile */
+  .conversation-scroll {
+    padding: 0 0 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .zconv-item-wrap {
+    padding: 0;
+  }
+
+  .zconv-item {
+    border-radius: 0 !important;
+    padding: 12px 14px !important;
+    min-height: 74px !important;
+    background: #ffffff;
+    border-bottom: 1px solid #f0f4f1;
+    gap: 13px;
+  }
+
+  .zconv-item:active {
+    background: #ebf5ef !important;
+  }
+
+  .zconv-avatar {
+    width: 52px;
+    height: 52px;
+    font-size: 17px;
+  }
+
+  .zconv-title-wrap b {
+    font-size: 15.5px;
+  }
+
+  .zconv-item small {
+    font-size: 13.5px;
+  }
+
+  /* Ẩn nút 3 chấm hover trên mobile để không che timestamp */
+  .zconv-more-btn {
+    display: none;
+  }
+
+  /* ---------- 3. Màn hình Nhắn tin Full-Screen chuẩn Zalo Mobile ---------- */
+  .zchat {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  /* Header khung chat màu xanh thương hiệu + nút Quay lại lớn */
+  .zchat-header {
+    height: auto !important;
+    min-height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px 4px !important;
+    background: linear-gradient(135deg, #00894b 0%, #00a558 100%) !important;
+    border-bottom: 0 !important;
+    box-shadow: 0 2px 10px rgba(0, 107, 55, 0.18);
+    gap: 6px;
+  }
+
+  .zchat-header .chat-heading {
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .zmobile-back-btn {
+    display: inline-grid !important;
+    width: 38px !important;
+    height: 38px !important;
+    color: #ffffff !important;
+    flex-shrink: 0;
+  }
+
+  .zchat-header-avatar {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 13.5px !important;
+    flex-shrink: 0;
+  }
+
+  .zchat-header h2 {
+    color: #ffffff !important;
+    font-size: 15.5px !important;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zchat-status-sub {
+    color: rgba(255, 255, 255, 0.84) !important;
+    font-size: 11.5px !important;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zchat-status-online {
+    color: #b9f6ca !important;
+  }
+
+  .zchat-status-typing {
+    color: #fef08a !important;
+  }
+
+  .zchat-header .chat-actions {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .zchat-header .icon-button {
+    width: 36px;
+    height: 36px;
+    color: #ffffff !important;
+    background: transparent !important;
+  }
+
+  .zchat-header .icon-button:hover,
+  .zchat-header .icon-button:active,
+  .zchat-header .icon-button.is-active-ai {
+    background: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+  }
+
+  .zchat-header-divider {
+    display: none;
+  }
+
+  /* Thanh tìm kiếm ngay trong header khi bấm tìm tin nhắn */
+  .header-search-bar {
+    max-width: 100%;
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-radius: 999px;
+    padding: 2px 6px;
+  }
+
+  .header-search-bar .icon-button {
+    color: var(--gc-primary) !important;
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Banner tin ghim & người lạ gọn trên điện thoại */
+  .zpins-main {
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .zstranger-banner {
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Luồng tin nhắn rộng rãi kiểu Zalo Mobile */
+  .zfeed {
+    padding: 10px 10px 16px !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .zmsg-row {
+    gap: 6px;
+  }
+
+  .zmsg-avatar-col,
+  .zmsg-avatar,
+  .zmsg-avatar-spacer {
+    width: 28px;
+    height: 28px;
+    font-size: 10.5px;
+  }
+
+  .zmsg-main {
+    max-width: 84%;
+  }
+
+  .zmsg-bubble.message {
+    font-size: 14.5px;
+    padding: 8px 12px 6px;
+    border-radius: 16px;
+  }
+
+  .zmsg-reply-content span {
+    max-width: 58vw;
+  }
+
+  .zmsg-image-wrap img,
+  .zmsg-image-wrap .protected-image {
+    max-width: 100%;
+    max-height: 280px;
+  }
+
+  .zmsg-ai-card {
+    width: 100%;
+    padding: 12px 13px;
+  }
+
+  /* Đảm bảo thanh hành động tin nhắn không tràn mép điện thoại */
+  .zmsg-actions {
+    gap: 2px;
+  }
+
+  .zscroll-bottom-btn {
+    right: 12px;
+    bottom: 12px;
+    width: 38px;
+    height: 38px;
+  }
+
+  /* ---------- 4. Thanh soạn tin nhắn (Composer) chuẩn Zalo Mobile ---------- */
+  .zcomposer-shell {
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .zcomposer-toolbar {
+    height: 38px;
+    padding: 0 8px;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .zcomposer-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .zcomposer-toolbar .icon-button {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+
+  .zcomposer-ai-shortcut {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  .zcomposer-input-row {
+    padding: 6px 10px 8px !important;
+    gap: 8px !important;
+  }
+
+  .zcomposer-input-row textarea {
+    font-size: 16px !important;
+    min-height: 40px;
+    max-height: 112px;
+    padding: 8px 14px;
+    border-radius: 20px;
+  }
+
+  .zcomposer-send-btn,
+  .zcomposer-ai-send-btn {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
+  }
+
+  .zcomposer-like-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+
+  .zcomposer-shell.is-ai-mode {
+    margin: 4px 8px max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .zemoji-popover,
+  .zmention-popup {
+    left: 8px;
+    right: 8px;
+    width: auto !important;
+    max-width: calc(100vw - 16px);
+  }
+
+  .zemoji-grid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  /* ---------- 5. Ngăn Thông tin & AI Panel tràn toàn màn hình kiểu Zalo Mobile ---------- */
+  .zinfo-drawer,
+  .ai-panel,
+  .zai-panel {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    border-left: 0 !important;
+    box-shadow: none !important;
+    z-index: 48 !important;
+  }
+
+  .zinfo-header,
+  .ai-panel-header {
+    height: auto !important;
+    min-height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px !important;
+  }
+
+  .zinfo-scroll,
+  .ai-panel-body {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* ---------- 6. Dialog / Popup chuyển thành Bottom Sheet kiểu Zalo Mobile ---------- */
+  .overlay:not(.zlightbox-overlay) {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .overlay:not(.zlightbox-overlay) > .dialog {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0 !important;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: smSheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .friends-dialog,
+  .create-group-dialog,
+  .zcall-perm-dialog {
+    width: 100vw !important;
+    max-height: 92dvh;
+  }
+
+  .friends-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .friends-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .group-type-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* ---------- 7. Màn hình Cuộc gọi (Video Call + Share Màn + AI Sheet) kiểu Zalo Mobile ---------- */
+  .zcall-overlay {
+    padding: 0 !important;
+  }
+
+  .zcall-shell,
+  .zcall-shell.has-ai-side,
+  .zcall-shell.is-presenting,
+  .zcall-shell.is-presenting.has-ai-side {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    position: relative;
+  }
+
+  .zcall-topbar {
+    height: auto;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    gap: 8px;
+  }
+
+  .zcall-topbar-left {
+    gap: 8px;
+  }
+
+  .zcall-topbar-left h2 {
+    font-size: 14.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 44vw;
+  }
+
+  .zcall-topbar-right {
+    gap: 6px;
+  }
+
+  /* Ẩn nhãn Khử ồn & thu gọn nút sóng mạng thành biểu tượng để giữ thoáng header cuộc gọi */
+  .zcall-ns-badge {
+    display: none;
+  }
+
+  .zcall-conn-badge {
+    padding: 6px 8px;
+  }
+
+  .zcall-conn-badge-text {
+    display: none;
+  }
+
+  .zcall-diag-popover {
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+
+  .zcall-ai-rec-pill {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+
+  /* Bố cục Call 1-1 kiểu Zalo: Đối phương tràn màn hình + Camera mình PiP nổi góc trên phải */
+  .zcall-grid {
+    padding: 10px;
+    gap: 10px;
+    position: relative;
+  }
+
+  .zcall-grid.count-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .zcall-grid.count-2 .zcall-tile.is-self {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 108px;
+    height: 152px;
+    z-index: 6;
+    border-radius: 14px;
+    border: 1.5px solid rgba(110, 231, 183, 0.45);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    background: #0b241a;
+  }
+
+  .zcall-grid.count-2 .zcall-tile.is-self .zcall-tile-avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .zcall-grid.count-2 .zcall-tile.is-self .zcall-tile-footer {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .zcall-grid.count-2 .zcall-tile.is-self .zcall-tile-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Trình chiếu chia sẻ màn hình trên điện thoại */
+  .zcall-present-bar {
+    padding: 8px 12px;
+    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .zcall-present-layout {
+    flex-direction: column;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .zcall-filmstrip {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+  }
+
+  .zcall-tile.is-compact {
+    width: 132px;
+    min-height: 92px;
+    max-height: 96px;
+  }
+
+  .zcall-tile.is-compact .zcall-tile-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+
+  /* Thanh điều khiển đáy vừa khít mọi điện thoại 360px+ */
+  .zcall-controls {
+    padding: 10px 6px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+    justify-content: space-evenly;
+  }
+
+  .zcall-ctrl-btn {
+    min-width: 0;
+    flex: 1;
+    gap: 5px;
+  }
+
+  .zcall-ctrl-btn > span {
+    width: 46px;
+    height: 46px;
+  }
+
+  .zcall-ctrl-btn > span svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .zcall-ctrl-btn small {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* Panel AI Thư ký trong cuộc gọi biến thành Bottom Sheet mượt mà */
+  .zcall-ai-side {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100% !important;
+    height: 68dvh;
+    z-index: 20;
+    border-left: 0;
+    border-top: 1px solid rgba(110, 231, 183, 0.32);
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.6);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: smSheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .zcall-ai-close-btn {
+    display: inline-grid !important;
+  }
+
+  /* Popup cuộc gọi đến & thanh cuộc gọi thu nhỏ không tràn màn hình */
+  .zincoming-call-toast {
+    left: 10px;
+    right: 10px;
+    top: max(12px, env(safe-area-inset-top, 0px));
+    width: auto;
+    max-width: calc(100vw - 20px);
+  }
+
+  .zcall-mini-pill {
+    left: 12px;
+    right: 12px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    justify-content: space-between;
+  }
+
+  .zshell.has-active-chat:not(.is-profile-page) .zcall-mini-pill {
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* ---------- 8. Trang Cá nhân (ProfilePage) kiểu Zalo Mobile ---------- */
+  .profile-layout {
+    height: 100%;
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+  }
+
+  .settings-menu {
+    width: 100%;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 10px;
+    gap: 8px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .settings-menu::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-menu-title {
+    display: none;
+  }
+
+  .settings-menu > button {
+    flex-shrink: 0;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  .profile-content {
+    padding: 14px 12px 24px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .profile-card {
+    padding: 18px 16px;
+    border-radius: 16px;
+    gap: 18px;
+  }
+
+  .avatar-editor {
+    flex-direction: column;
+    text-align: center;
+    padding: 18px 14px;
+    gap: 14px;
+  }
+
+  .avatar-editor-title {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .card-title-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .profile-card .card-footer {
+    flex-direction: column-reverse;
+  }
+
+  .profile-card .card-footer button {
+    width: 100%;
+  }
+
+  /* ---------- 9. Trang Đăng nhập (AuthPage) & Toast trên Mobile ---------- */
+  .swift-auth-page {
+    height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .swift-auth-left {
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    min-height: 100dvh;
+  }
+
+  .swift-auth-card {
+    padding: 20px 18px 18px;
+  }
+
+  .ztoast-stack {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    max-width: calc(100vw - 24px);
+    align-items: stretch;
+  }
+
+  .ztoast-item {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* ---------- 10. Đồng bộ Dark Mode cho Zalo Mobile ---------- */
+  html[data-theme="dark"] .navigation-rail.zrail {
+    background: rgba(15, 23, 42, 0.96) !important;
+    border-top-color: #1e293b !important;
+    box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.45);
+  }
+
+  html[data-theme="dark"] .navigation-rail.zrail > button,
+  html[data-theme="dark"] .navigation-rail.zrail .rail-bottom > button {
+    color: #94a3b8 !important;
+  }
+
+  html[data-theme="dark"] .navigation-rail.zrail > button.rail-active,
+  html[data-theme="dark"] .navigation-rail.zrail .rail-bottom > button.rail-active {
+    background: transparent !important;
+    color: #34d399 !important;
+  }
+
+  html[data-theme="dark"] .zlist-search,
+  html[data-theme="dark"] .zchat-header {
+    background: linear-gradient(135deg, #0d261c 0%, #113526 100%) !important;
+    border-bottom: 1px solid #1e3a2d !important;
+  }
+
+  html[data-theme="dark"] .zconv-item {
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+  }
+
+  html[data-theme="dark"] .zconv-item:active {
+    background: #17243b !important;
+  }
+
+  html[data-theme="dark"] .zcomposer-shell {
+    background: #0f172a;
+    border-top-color: #1e293b;
+  }
+}

@@ -67,7 +67,8 @@ export function createRealtime(server, app) {
 
     const leaveActiveCalls = () => {
       for (const [cid, call] of activeCalls.entries()) {
-        if (call.participants.has(uid)) {
+        const existing = call.participants.get(uid);
+        if (existing && existing.socketId === socket.id) {
           call.participants.delete(uid);
           socket.leave("call:" + cid);
           io.to("call:" + cid).emit("call.peer-left", {
@@ -167,6 +168,7 @@ export function createRealtime(server, app) {
           }
           const participant = {
             userId: uid,
+            socketId: socket.id,
             displayName: caller?.displayName || "Thành viên",
             avatarKey: caller?.avatarKey || null,
             micOn: Boolean(micOn),

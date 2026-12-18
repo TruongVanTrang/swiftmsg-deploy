@@ -9,12 +9,20 @@ const DEFAULT_STUN_SERVERS = [
 ];
 
 let cachedDynamicIce = null;
+let cachedDynamicKey = "";
 let cachedDynamicExpiresAt = 0;
 
 function hasTurnEntry(servers) {
   return servers.some((item) => {
     const urls = Array.isArray(item?.urls) ? item.urls : [item?.urls];
     return urls.some((u) => typeof u === "string" && /^turns?:/i.test(u.trim()));
+  });
+}
+
+function hasStunEntry(servers) {
+  return servers.some((item) => {
+    const urls = Array.isArray(item?.urls) ? item.urls : [item?.urls];
+    return urls.some((u) => typeof u === "string" && /^stuns?:/i.test(u.trim()));
   });
 }
 
@@ -49,18 +57,32 @@ function parseStaticTurnServers(env = process.env) {
   return servers;
 }
 
+function extractHttpUrl(raw = "") {
+  if (typeof raw !== "string") return "";
+  const match = raw.match(/https?:\/\/[^\s"'<>]+/i);
+  return match ? match[0].trim() : "";
+}
+
 async function fetchDynamicTurnServers(env = process.env) {
   const now = Date.now();
-  if (cachedDynamicIce && now < cachedDynamicExpiresAt) {
-    return cachedDynamicIce;
-  }
 
-  // 1. Metered.ca TURN API (hỗ trợ cả URL đầy đủ hoặc APP_NAME + API_KEY)
+  // 1. Metered.ca TURN API (tự lọc URL hợp lệ ngay cả khi dán dư chữ hoặc xuống dòng)
   const meteredUrl =
-    env.METERED_TURN_URL?.trim() ||
+    extractHttpUrl(env.METERED_TURN_URL) ||
     (env.METERED_TURN_APP_NAME && env.METERED_TURN_API_KEY
       ? `https://${encodeURIComponent(env.METERED_TURN_APP_NAME.trim())}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.METERED_TURN_API_KEY.trim())}`
       : "");
+
+  const cacheKey =
+    meteredUrl ||
+    (env.CLOUDFLARE_TURN_TOKEN_ID
+      ? `cf:${env.CLOUDFLARE_TURN_TOKEN_ID.trim()}`
+      : "");
+
+  if (!cacheKey) return [];
+  if (cachedDynamicIce && cachedDynamicKey === cacheKey && now < cachedDynamicExpiresAt) {
+    return cachedDynamicIce;
+  }
 
   if (meteredUrl) {
     try {
@@ -71,9 +93,12 @@ async function fetchDynamicTurnServers(env = process.env) {
         const data = await res.json();
         if (Array.isArray(data) && data.length) {
           cachedDynamicIce = data.filter((item) => item && item.urls);
+          cachedDynamicKey = cacheKey;
           cachedDynamicExpiresAt = now + 5 * 60 * 1000;
           return cachedDynamicIce;
         }
+      } else {
+        console.error("[Calls] Metered TURN HTTP", res.status);
       }
     } catch (err) {
       console.error("[Calls] Không lấy được Metered TURN:", err.message);
@@ -102,6 +127,7 @@ async function fetchDynamicTurnServers(env = process.env) {
             : [];
         if (list.length) {
           cachedDynamicIce = list;
+          cachedDynamicKey = cacheKey;
           cachedDynamicExpiresAt = now + 10 * 60 * 1000;
           return cachedDynamicIce;
         }
@@ -120,7 +146,14 @@ router.get("/calls/ice-servers", async (_req, res) => {
     Promise.resolve(parseStaticTurnServers()),
   ]);
 
-  const combined = [...DEFAULT_STUN_SERVERS, ...dynamicServers, ...staticServers];
+  const turnServers = [...dynamicServers, ...staticServers];
+  // Giữ danh sách ICE gọn (<= 5 server) để Chrome/Safari gather ICE cực nhanh, không cảnh báo thừa STUN
+  const baseStun = turnServers.length
+    ? hasStunEntry(turnServers)
+      ? []
+      : [{ urls: "stun:stun.l.google.com:19302" }]
+    : DEFAULT_STUN_SERVERS;
+  const combined = [...baseStun, ...turnServers];
   res.json({
     iceServers: combined,
     hasTurn: hasTurnEntry(combined),

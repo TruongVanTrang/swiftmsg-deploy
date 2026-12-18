@@ -1194,7 +1194,11 @@ export default function App() {
   );
 
   return (
-    <div className={`shell zshell ${active ? "has-active-chat" : ""}`}>
+    <div
+      className={`shell zshell ${active ? "has-active-chat" : ""} ${
+        page === "profile" ? "is-profile-page" : ""
+      }`}
+    >
       {/* Popup Bạn bè & Tìm SĐT */}
       {friendsOpen && (
         <FriendsDialog
@@ -1763,6 +1767,7 @@ export default function App() {
           onClick={() => navigate("chat")}
         >
           <MessageCircle size={25} />
+          <span className="zrail-mobile-label">Tin nhắn</span>
           {totalUnreadAll > 0 && (
             <span className="rail-badge">
               {totalUnreadAll > 99 ? "99+" : totalUnreadAll}
@@ -1782,6 +1787,7 @@ export default function App() {
           onClick={() => setFriendsOpen(true)}
         >
           <UserPlus size={24} />
+          <span className="zrail-mobile-label">Danh bạ</span>
           {incomingFriendCount > 0 && (
             <span className="rail-badge">
               {incomingFriendCount > 99 ? "99+" : incomingFriendCount}
@@ -1801,6 +1807,9 @@ export default function App() {
             onClick={handleToggleTheme}
           >
             {themeMode === "dark" ? <Sun size={22} /> : <Moon size={22} />}
+            <span className="zrail-mobile-label">
+              {themeMode === "dark" ? "Sáng" : "Tối"}
+            </span>
           </button>
           <button
             type="button"
@@ -1810,6 +1819,7 @@ export default function App() {
             onClick={() => navigate("profile")}
           >
             <Settings size={24} />
+            <span className="zrail-mobile-label">Cá nhân</span>
           </button>
         </div>
       </nav>

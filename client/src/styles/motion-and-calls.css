@@ -928,6 +928,7 @@ button:active:not(:disabled) {
   }
 }
 .zcall-stage-col {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1044,6 +1045,16 @@ button:active:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #cbd5e1;
+  cursor: pointer;
+}
+.zcall-conn-badge:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+.zcall-conn-badge.is-ready {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #a7f3d0;
 }
 .zcall-conn-badge.is-connected {
   background: rgba(16, 185, 129, 0.2);
@@ -1054,6 +1065,160 @@ button:active:not(:disabled) {
   background: rgba(239, 68, 68, 0.24);
   border-color: rgba(248, 113, 113, 0.42);
   color: #fecaca;
+}
+
+/* Live WebRTC / TURN Diagnostics Popover */
+.zcall-diag-popover {
+  position: absolute;
+  top: 68px;
+  right: 16px;
+  z-index: 35;
+  width: min(360px, calc(100% - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(6, 24, 16, 0.96);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(12px);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: smMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zcall-diag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.zcall-diag-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #6ee7b7;
+}
+.zcall-diag-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+.zcall-diag-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.zcall-diag-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.zcall-diag-summary b.is-ok {
+  color: #34d399;
+}
+.zcall-diag-summary b.is-warn {
+  color: #fca5a5;
+}
+.zcall-diag-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #fde68a;
+}
+.zcall-diag-empty {
+  margin: 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.zcall-diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.zcall-diag-peer {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.zcall-diag-peer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.zcall-diag-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+.zcall-diag-pill.is-connected,
+.zcall-diag-pill.is-completed {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+.zcall-diag-pill.is-failed,
+.zcall-diag-pill.is-disconnected {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+}
+.zcall-diag-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+.zcall-diag-metrics b {
+  color: #ffffff;
+  font-weight: 600;
+}
+.zcall-diag-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+.zcall-diag-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 0;
+  background: #00ac47;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.zcall-diag-btn:hover {
+  background: #00894b;
+  color: #ffffff;
+}
+.zcall-diag-btn.is-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+.zcall-diag-btn.is-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 .zcall-ai-rec-pill {
   display: inline-flex;
@@ -1141,10 +1306,18 @@ button:active:not(:disabled) {
   height: 100%;
   object-fit: cover;
 }
+.zcall-tile-video.is-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .zcall-tile-video.is-mirrored {
   transform: scaleX(-1);
 }
 .zcall-tile-avatar-wrap {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
 }
