@@ -11,7 +11,7 @@
     "worker:start": "node src/worker.js",
     "db:init": "node scripts/init-db.mjs",
     "db:start": "powershell -NoProfile -File scripts/start-mongodb.ps1",
-    "test": "node test/auth-friends.mjs && node test/forgot-password.mjs && node test/conversations.mjs && node test/groups-uc20.mjs && node test/messages-search.mjs && node test/storage-r2.mjs && node test/ai-worker-infra.mjs && node test/ai-group-features.mjs && node test/theme-labels.mjs && node test/edit-message.mjs && node test/group-polls.mjs && node test/zalo-ux-features.mjs && node test/integration.mjs",
+    "test": "node test/auth-friends.mjs && node test/forgot-password.mjs && node test/conversations.mjs && node test/groups-uc20.mjs && node test/messages-search.mjs && node test/storage-r2.mjs && node test/ai-worker-infra.mjs && node test/ai-group-features.mjs && node test/theme-labels.mjs && node test/edit-message.mjs && node test/group-polls.mjs && node test/voice-messages.mjs && node test/scheduled-reminders.mjs && node test/ai-vector-rag.mjs && node test/ai-tasks.mjs && node test/zalo-ux-features.mjs && node test/integration.mjs",
     "test:auth": "node test/auth-friends.mjs",
     "test:forgot": "node test/forgot-password.mjs",
     "test:conversations": "node test/conversations.mjs",
@@ -23,6 +23,10 @@
     "test:theme-labels": "node test/theme-labels.mjs",
     "test:edit": "node test/edit-message.mjs",
     "test:polls": "node test/group-polls.mjs",
+    "test:voice": "node test/voice-messages.mjs",
+    "test:scheduled": "node test/scheduled-reminders.mjs",
+    "test:vector-rag": "node test/ai-vector-rag.mjs",
+    "test:tasks": "node test/ai-tasks.mjs",
     "test:zalo": "node test/zalo-ux-features.mjs"
   },
   "dependencies": {

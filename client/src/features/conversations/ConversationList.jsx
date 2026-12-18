@@ -47,7 +47,12 @@ function preview(conversation, currentUserId) {
     : conversation.type === "group" && conversation.lastSenderName
       ? `${conversation.lastSenderName.split(/\s+/).slice(-1)[0]}: `
       : "";
-  if (message.type === "attachment") return `${prefix}[Tệp] ${message.content}`;
+  if (message.type === "attachment") {
+    if (message.content?.startsWith("Tin nhắn thoại")) {
+      return `${prefix}🎤 ${message.content}`;
+    }
+    return `${prefix}[Tệp] ${message.content}`;
+  }
   if (message.type === "poll") return `${prefix}📊 Bình chọn: ${message.content}`;
   return `${prefix}${message.content || "Tin nhắn hệ thống"}`;
 }

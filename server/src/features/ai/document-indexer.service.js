@@ -3,6 +3,7 @@ import { inflateRawSync, inflateSync } from "node:zlib";
 import { Attachment, Conversation, DocumentChunk } from "../../models.js";
 import { storage } from "../../infrastructure/storage.service.js";
 import { normalizeVietnamese } from "../../shared/text.js";
+import { embedText } from "./llm.service.js";
 
 const TEXT_EXTENSIONS = new Set([".txt", ".md", ".csv", ".json", ".log"]);
 const TEXT_MIMES = new Set([
@@ -198,19 +199,35 @@ export async function indexGroupDocument({ groupId, fileId, messageId }) {
     }
 
     await DocumentChunk.deleteMany({ groupId: group._id, fileId: file._id });
-    await DocumentChunk.insertMany(
-      pieces.map((text, idx) => ({
-        groupId: group._id,
-        fileId: file._id,
-        messageId: messageId || file.messageId || undefined,
-        fileName: file.originalName,
-        chunkIndex: idx,
-        page: Math.floor(idx / 3) + 1,
-        text,
-        normalizedText: normalizeVietnamese(text),
-        status: "ready",
-      })),
-    );
+    const docsToInsert = [];
+    let embeddedCount = 0;
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < pieces.length; i += BATCH_SIZE) {
+      const batch = pieces.slice(i, i + BATCH_SIZE);
+      const vectors = await Promise.all(
+        batch.map((text) =>
+          embedText(text, { taskType: "RETRIEVAL_DOCUMENT" }).catch(() => []),
+        ),
+      );
+      batch.forEach((text, offset) => {
+        const idx = i + offset;
+        const embedding = Array.isArray(vectors[offset]) ? vectors[offset] : [];
+        if (embedding.length) embeddedCount += 1;
+        docsToInsert.push({
+          groupId: group._id,
+          fileId: file._id,
+          messageId: messageId || file.messageId || undefined,
+          fileName: file.originalName,
+          chunkIndex: idx,
+          page: Math.floor(idx / 3) + 1,
+          text,
+          normalizedText: normalizeVietnamese(text),
+          embedding,
+          status: "ready",
+        });
+      });
+    }
+    await DocumentChunk.insertMany(docsToInsert);
 
     file.aiIndexStatus = "ready";
     file.aiIndexError = "";
@@ -218,7 +235,7 @@ export async function indexGroupDocument({ groupId, fileId, messageId }) {
     file.aiIndexedAt = new Date();
     await file.save();
 
-    return { status: "ready", chunkCount: pieces.length };
+    return { status: "ready", chunkCount: pieces.length, embeddedCount };
   } catch (err) {
     file.aiIndexStatus = "failed";
     file.aiIndexError = err.message || "Lỗi xử lý tài liệu";

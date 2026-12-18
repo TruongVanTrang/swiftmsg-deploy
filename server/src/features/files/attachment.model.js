@@ -8,6 +8,8 @@ export const Attachment = make("Attachment", "attachments", {
   originalName: String,
   mimeType: String,
   sizeBytes: Number,
+  durationSeconds: { type: Number, default: 0 },
+  waveform: { type: [Number], default: [] },
   status: {
     type: String,
     enum: ["pending", "ready", "attached"],

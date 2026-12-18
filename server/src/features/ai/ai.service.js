@@ -5,10 +5,16 @@ import {
   Conversation,
   ConversationMember as Member,
   DocumentChunk,
+  GroupTask,
   Message,
 } from "../../models.js";
 import { normalizeVietnamese } from "../../shared/text.js";
-import { generateAiText, getLlmMode } from "./llm.service.js";
+import {
+  generateAiText,
+  getLlmMode,
+  embedText,
+  cosineSimilarity,
+} from "./llm.service.js";
 import { indexGroupDocument } from "./document-indexer.service.js";
 
 const STOP_WORDS = new Set([
@@ -352,6 +358,15 @@ export async function askGroupDocuments({ groupId, userId, question }) {
 
   const tokens = tokenize(question);
   const minDocHits = tokens.length >= 3 ? 2 : 1;
+  const embeddedChunksCount = chunks.filter(
+    (ch) => Array.isArray(ch.embedding) && ch.embedding.length > 0,
+  ).length;
+  const queryEmbedding =
+    embeddedChunksCount > 0
+      ? await embedText(question, { taskType: "RETRIEVAL_QUERY" }).catch(() => [])
+      : [];
+  const useHybrid = queryEmbedding.length > 0;
+
   const scored = chunks
     .map((ch) => {
       const norm = ch.normalizedText || normalizeVietnamese(ch.text);
@@ -360,11 +375,34 @@ export async function askGroupDocuments({ groupId, userId, question }) {
       for (const tok of tokens) {
         if (words.has(tok)) hits += 1;
       }
-      return { ch, hits };
+      const keywordScore = tokens.length > 0 ? hits / tokens.length : 0;
+      const vectorScore =
+        useHybrid && Array.isArray(ch.embedding) && ch.embedding.length === queryEmbedding.length
+          ? Math.max(0, cosineSimilarity(queryEmbedding, ch.embedding))
+          : 0;
+      const hybridScore = useHybrid
+        ? 0.65 * vectorScore + 0.35 * keywordScore
+        : keywordScore;
+      return { ch, hits, keywordScore, vectorScore, hybridScore };
     })
-    .filter((row) => (tokens.length > 0 ? row.hits >= minDocHits : true))
-    .sort((a, b) => b.hits - a.hits || a.ch.chunkIndex - b.ch.chunkIndex)
+    .filter((row) => {
+      if (useHybrid) {
+        return (
+          row.vectorScore >= 0.45 ||
+          (tokens.length > 0 ? row.hits >= minDocHits : true)
+        );
+      }
+      return tokens.length > 0 ? row.hits >= minDocHits : true;
+    })
+    .sort(
+      (a, b) =>
+        b.hybridScore - a.hybridScore ||
+        b.hits - a.hits ||
+        a.ch.chunkIndex - b.ch.chunkIndex,
+    )
     .slice(0, 5);
+
+  const retrievalMode = useHybrid ? "hybrid" : "keyword";
 
   if (!scored.length) {
     const reqDoc = await AiRequest.create({
@@ -378,16 +416,26 @@ export async function askGroupDocuments({ groupId, userId, question }) {
         "Không tìm thấy đoạn nội dung nào phù hợp trong các tài liệu đã lập chỉ mục của nhóm.",
       completedAt: new Date(),
     });
-    return { request: reqDoc, found: false, mode: getLlmMode() };
+    return {
+      request: reqDoc,
+      found: false,
+      mode: getLlmMode(),
+      retrievalMode,
+    };
   }
 
   const topChunks = scored.map((s) => s.ch);
-  const sourceIds = topChunks.map((ch) => ({
-    type: "document",
-    refId: String(ch.fileId),
-    messageId: msgByFileId.get(String(ch.fileId)) || "",
-    label: `${ch.fileName} · Trang ${ch.page} · Đoạn ${ch.chunkIndex + 1}`,
-  }));
+  const sourceIds = scored.map(({ ch, hybridScore }) => {
+    const pct = Math.min(99, Math.max(1, Math.round(hybridScore * 100)));
+    return {
+      type: "document",
+      refId: String(ch.fileId),
+      messageId: msgByFileId.get(String(ch.fileId)) || "",
+      label: useHybrid
+        ? `${ch.fileName} · Trang ${ch.page} · Đoạn ${ch.chunkIndex + 1} (${pct}%)`
+        : `${ch.fileName} · Trang ${ch.page} · Đoạn ${ch.chunkIndex + 1}`,
+    };
+  });
 
   const context = topChunks
     .map(
@@ -423,7 +471,13 @@ export async function askGroupDocuments({ groupId, userId, question }) {
     completedAt: new Date(),
   });
 
-  return { request: reqDoc, found: true, mode: getLlmMode() };
+  return {
+    request: reqDoc,
+    found: true,
+    mode: getLlmMode(),
+    retrievalMode,
+    embeddedChunksCount,
+  };
 }
 
 async function postAiMessageToConversation({
@@ -780,4 +834,159 @@ export async function summarizeGroupCall({
   });
 
   return { request: reqDoc, message: aiMessage, mode };
+}
+
+const ACTION_CUES = [
+  "can ",
+  "phai ",
+  "nho ",
+  "phan cong",
+  "phu trach",
+  "nop ",
+  "chuan bi",
+  "hoan thanh",
+  "deadline",
+  "han chot",
+  "truoc ",
+  "kiem tra",
+  "cap nhat",
+  "viet ",
+  "sua ",
+  "tao ",
+  "gui ",
+  "lam ",
+];
+
+function extractDueHint(text = "") {
+  const m = text.match(
+    /(?:trước|deadline|hạn chót|vào|lúc)\s+([^\.,;\n]{2,40})/i,
+  );
+  return m ? m[1].trim() : "";
+}
+
+function heuristicExtractTasks(messages) {
+  const out = [];
+  for (const m of messages) {
+    const content = (m.content || "").trim();
+    if (content.length < 8 || content.length > 500) continue;
+    const norm = m.normalizedContent || normalizeVietnamese(content);
+    const hasCue = ACTION_CUES.some((cue) => norm.includes(cue));
+    if (!hasCue) continue;
+    const dueText = extractDueHint(content);
+    out.push({
+      title: shortSnippet(content, 160),
+      assigneeName: m.senderId?.displayName || "",
+      dueText,
+      seq: m.seq,
+    });
+  }
+  return out.slice(-10);
+}
+
+function parseJsonTaskArray(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  let cleaned = raw.trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) cleaned = fence[1].trim();
+  const start = cleaned.indexOf("[");
+  const end = cleaned.lastIndexOf("]");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .map((item) => ({
+        title: typeof item?.title === "string" ? item.title.trim().slice(0, 280) : "",
+        assigneeName:
+          typeof item?.assigneeName === "string"
+            ? item.assigneeName.trim().slice(0, 120)
+            : "",
+        dueText:
+          typeof item?.dueText === "string" ? item.dueText.trim().slice(0, 120) : "",
+        seq: Number.isFinite(Number(item?.seq)) ? Number(item.seq) : null,
+      }))
+      .filter((t) => t.title.length >= 3)
+      .slice(0, 15);
+  } catch {
+    return null;
+  }
+}
+
+export async function extractGroupTasks({ groupId, userId, limit = 60 }) {
+  const messages = (
+    await Message.find({
+      conversationId: groupId,
+      type: "text",
+      recalledAt: null,
+      deletedForUserIds: { $ne: userId },
+    })
+      .sort({ seq: -1 })
+      .limit(Math.min(100, Math.max(10, limit)))
+      .populate("senderId", "displayName")
+      .lean()
+  ).reverse();
+
+  const mode = getLlmMode();
+  if (!messages.length) {
+    const allTasks = await GroupTask.find({ groupId })
+      .sort({ status: 1, createdAt: -1 })
+      .lean();
+    return { created: [], tasks: allTasks, mode };
+  }
+
+  const msgBySeq = new Map(messages.map((m) => [m.seq, m]));
+  const heuristic = heuristicExtractTasks(messages);
+
+  const transcript = messages
+    .map(
+      (m) =>
+        `[#${m.seq} | ${m.senderId?.displayName || "Thành viên"} | ${formatTime(m.createdAt)}] ${m.content}`,
+    )
+    .join("\n");
+
+  const rawAi = await generateAiText({
+    kind: "task_extract",
+    systemPrompt:
+      'Bạn là trợ lý trích xuất đầu việc từ tin nhắn nhóm chat. Hãy chỉ trả về DUY NHẤT một mảng JSON hợp lệ (không giải thích thêm) với định dạng: [{"title":"Mô tả đầu việc ngắn gọn","assigneeName":"Tên người phụ trách hoặc chuỗi rỗng","dueText":"Hạn chót nếu có hoặc chuỗi rỗng","seq":12}]. Nếu không có đầu việc nào, trả về [].',
+    userPrompt: `Hãy trích xuất các đầu việc (action items) từ các tin nhắn gần đây của nhóm:\n\n${transcript}`,
+    fallbackText: JSON.stringify(heuristic),
+  });
+
+  const parsed = parseJsonTaskArray(rawAi);
+  const candidates = parsed && parsed.length > 0 ? parsed : heuristic;
+
+  const existingOpen = await GroupTask.find({
+    groupId,
+    status: "todo",
+  })
+    .select("title")
+    .lean();
+  const existingKeys = new Set(
+    existingOpen.map((t) => normalizeVietnamese(t.title)),
+  );
+
+  const toCreate = [];
+  for (const item of candidates) {
+    const key = normalizeVietnamese(item.title);
+    if (!key || existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    const matchedMsg = item.seq != null ? msgBySeq.get(item.seq) : null;
+    toCreate.push({
+      groupId,
+      createdBy: userId,
+      title: item.title,
+      assigneeName: item.assigneeName || "",
+      dueText: item.dueText || "",
+      status: "todo",
+      sourceMessageId: matchedMsg?._id || undefined,
+      extractedByAi: true,
+    });
+  }
+
+  const created = toCreate.length ? await GroupTask.insertMany(toCreate) : [];
+  const tasks = await GroupTask.find({ groupId })
+    .sort({ status: 1, createdAt: -1 })
+    .lean();
+
+  return { created, tasks, mode };
 }

@@ -890,3 +890,498 @@ html[data-theme="dark"] .create-poll-add-btn {
 html[data-theme="dark"] .create-poll-subtitle {
   color: #94a3b8;
 }
+
+
+/* ==========================================================================
+   SLICE 10: VOICE MESSAGES (RECORDER & PLAYER - LIGHT & DARK MODE)
+   ========================================================================== */
+.zvoice-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border-top: 1px solid #fecaca;
+}
+.zvoice-recorder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zvoice-cancel-btn {
+  color: #dc2626;
+}
+.zvoice-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+  animation: zvoicePulse 1.1s ease-in-out infinite;
+}
+@keyframes zvoicePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+.zvoice-rec-time {
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+  color: #dc2626;
+}
+.zvoice-rec-wave {
+  flex: 1;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(15, 157, 88, 0.08);
+  overflow: hidden;
+}
+.zvoice-rec-wave > span {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 999px;
+  background: #0f9d58;
+  transition: height 0.1s ease;
+}
+
+.zvoice-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  max-width: 300px;
+  padding: 4px 2px;
+}
+.zvoice-play-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: #0f9d58;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.zvoice-play-btn:hover:not(:disabled) {
+  background: #0b8043;
+}
+.zvoice-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zvoice-bars {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  cursor: pointer;
+}
+.zvoice-bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.22);
+  transition: background-color 0.12s ease;
+}
+.zvoice-bar.is-filled {
+  background: #0f9d58;
+}
+.zvoice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #475569;
+}
+.zvoice-error {
+  color: #dc2626;
+}
+.zvoice-speed-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.zvoice-speed-btn:hover {
+  border-color: #0f9d58;
+  color: #0b8043;
+}
+
+/* Dark mode for Voice Messages */
+html[data-theme="dark"] .zvoice-error-banner {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.32);
+  color: #fca5a5;
+}
+html[data-theme="dark"] .zvoice-rec-wave {
+  background: rgba(16, 185, 129, 0.14);
+}
+html[data-theme="dark"] .zvoice-rec-wave > span {
+  background: #34d399;
+}
+html[data-theme="dark"] .zvoice-bar {
+  background: rgba(248, 250, 252, 0.28);
+}
+html[data-theme="dark"] .zvoice-bar.is-filled {
+  background: #34d399;
+}
+html[data-theme="dark"] .zvoice-meta {
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .zvoice-speed-btn {
+  background: #172338;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .zvoice-speed-btn:hover {
+  border-color: #10b981;
+  color: #34d399;
+}
+
+
+/* ==========================================================================
+   SLICE 11: SCHEDULED MESSAGES & REMINDERS (LIGHT & DARK MODE)
+   ========================================================================== */
+.zsched-kind-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.zsched-kind-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zsched-kind-btn.is-active {
+  border-color: #0f9d58;
+  background: rgba(15, 157, 88, 0.12);
+  color: #0b8043;
+}
+.zsched-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.zsched-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.zsched-presets > button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zsched-presets > button:hover:not(:disabled) {
+  border-color: #0f9d58;
+  color: #0b8043;
+}
+.zsched-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+.zsched-add-inline {
+  align-self: flex-start;
+  border: 1px dashed #0f9d58;
+  background: transparent;
+  color: #0b8043;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.zsched-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zsched-item {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.zsched-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #64748b;
+}
+.zsched-item-top time {
+  margin-left: auto;
+  font-weight: 600;
+}
+.zsched-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+.zsched-badge.is-reminder {
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+}
+.zsched-del-btn {
+  width: 24px;
+  height: 24px;
+  color: #dc2626;
+}
+.zsched-item-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+/* Dark mode for Scheduled Messages */
+html[data-theme="dark"] .zsched-kind-btn,
+html[data-theme="dark"] .zsched-presets > button {
+  background: #172338;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .zsched-kind-btn.is-active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+html[data-theme="dark"] .zsched-textarea {
+  background: #172338;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .zsched-item {
+  background: #172338;
+  border-color: #26354d;
+}
+html[data-theme="dark"] .zsched-item-text {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .zsched-item-top,
+html[data-theme="dark"] .zsched-empty {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .zsched-add-inline {
+  border-color: #10b981;
+  color: #34d399;
+}
+html[data-theme="dark"] .zsched-badge {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+html[data-theme="dark"] .zsched-badge.is-reminder {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fcd34d;
+}
+
+
+/* ==========================================================================
+   SLICE 13: AI ACTION ITEMS / GROUP TASK CHECKLIST (LIGHT & DARK MODE)
+   ========================================================================== */
+.ztask-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ztask-form {
+  display: flex;
+  gap: 6px;
+}
+.ztask-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+}
+.ztask-form button {
+  padding: 0 11px;
+  border-radius: 9px;
+}
+.ztask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ztask-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.ztask-item.is-done {
+  opacity: 0.72;
+}
+.ztask-check {
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1.5px solid #94a3b8;
+  background: #ffffff;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.ztask-check.is-checked {
+  border-color: #0f9d58;
+  background: #0f9d58;
+}
+.ztask-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ztask-title {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #0f172a;
+  word-break: break-word;
+}
+.ztask-item.is-done .ztask-title {
+  text-decoration: line-through;
+  color: #64748b;
+}
+.ztask-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.ztask-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
+.ztask-pill.is-ai {
+  background: rgba(15, 157, 88, 0.14);
+  color: #0b8043;
+}
+.ztask-pill.is-due {
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+}
+.ztask-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: #0284c7;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 1px 4px;
+}
+.ztask-del-btn {
+  width: 24px;
+  height: 24px;
+  color: #dc2626;
+  flex-shrink: 0;
+}
+
+/* Dark mode for Group Tasks */
+html[data-theme="dark"] .ztask-form input {
+  background: #172338;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .ztask-item {
+  background: #172338;
+  border-color: #26354d;
+}
+html[data-theme="dark"] .ztask-check {
+  background: #0f172a;
+  border-color: #475569;
+}
+html[data-theme="dark"] .ztask-check.is-checked {
+  background: #10b981;
+  border-color: #10b981;
+}
+html[data-theme="dark"] .ztask-title {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .ztask-item.is-done .ztask-title {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .ztask-pill {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .ztask-pill.is-ai {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+html[data-theme="dark"] .ztask-pill.is-due {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fcd34d;
+}
+html[data-theme="dark"] .ztask-jump-btn {
+  color: #38bdf8;
+}

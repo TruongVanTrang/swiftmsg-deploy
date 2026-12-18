@@ -8,6 +8,7 @@ import { router as groupsRouter } from "../groups/groups.routes.js";
 import { router as filesRouter } from "../files/files.routes.js";
 import { router as aiRouter } from "../ai/ai.routes.js";
 import { router as pollsRouter } from "../polls/polls.routes.js";
+import { router as scheduledRouter } from "../scheduled/scheduled.routes.js";
 export { membership } from "../../shared/chat-access.js";
 export const chatRouter = Router();
 chatRouter.use(
@@ -20,4 +21,5 @@ chatRouter.use(
   filesRouter,
   aiRouter,
   pollsRouter,
+  scheduledRouter,
 );

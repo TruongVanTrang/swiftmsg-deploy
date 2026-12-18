@@ -304,6 +304,15 @@ router.post("/conversations/:id/messages", async (req, res) => {
       { $inc: { nextSeq: 1 } },
       { returnDocument: "after", session },
     );
+    const isAudio = Boolean(a.mimeType && a.mimeType.startsWith("audio/"));
+    const isVoice = isAudio && (req.body.voice === true || a.durationSeconds > 0);
+    let displayContent = a.originalName;
+    if (isVoice) {
+      const totalSec = Math.max(1, Math.round(a.durationSeconds || 0));
+      const mm = Math.floor(totalSec / 60);
+      const ss = String(totalSec % 60).padStart(2, "0");
+      displayContent = `Tin nhắn thoại (${mm}:${ss})`;
+    }
     [msg] = await Message.create(
       [
         {
@@ -311,16 +320,17 @@ router.post("/conversations/:id/messages", async (req, res) => {
           senderId: req.user._id,
           seq: c.nextSeq,
           type: "attachment",
-          content: a.originalName,
-          normalizedContent: normalizeVietnamese(a.originalName),
+          content: displayContent,
+          normalizedContent: normalizeVietnamese(displayContent),
           clientMessageId: req.body.clientMessageId,
+          ...(req.body.replyToId ? { replyToId: req.body.replyToId } : {}),
         },
       ],
       { session, ordered: true },
     );
     a.messageId = msg._id;
     a.status = "attached";
-    if (c.type === "group" && c.aiEnabled) {
+    if (c.type === "group" && c.aiEnabled && !isAudio) {
       a.aiIndexStatus = "pending";
       shouldIndexFileId = a._id;
     }

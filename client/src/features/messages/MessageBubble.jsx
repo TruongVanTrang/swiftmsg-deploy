@@ -30,6 +30,7 @@ import {
   isImageMime,
 } from "../../shared/mediaUtils";
 import { highlightVietnamese } from "./highlightVietnamese";
+import VoiceMessagePlayer from "./VoiceMessagePlayer";
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😡"];
 
@@ -94,6 +95,11 @@ function MessageAttachments({ messageId, token, onOpen }) {
                 alt={f.originalName || "Ảnh được chia sẻ"}
               />
             </div>
+          );
+        }
+        if (f.mimeType?.startsWith("audio/")) {
+          return (
+            <VoiceMessagePlayer key={f._id} attachment={f} token={token} />
           );
         }
         const meta = getFileMeta(f.originalName, f.mimeType);

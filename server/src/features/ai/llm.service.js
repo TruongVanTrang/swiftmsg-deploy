@@ -1,7 +1,12 @@
 let customProvider = null;
+let customEmbeddingProvider = null;
 
 export function setLlmProvider(fn) {
   customProvider = fn || null;
+}
+
+export function setEmbeddingProvider(fn) {
+  customEmbeddingProvider = fn || null;
 }
 
 export function getLlmMode(env = process.env) {
@@ -9,6 +14,120 @@ export function getLlmMode(env = process.env) {
   if (env.GEMINI_API_KEY) return "gemini";
   if (env.OPENAI_API_KEY) return "openai";
   return "extractive";
+}
+
+export function getEmbeddingMode(env = process.env) {
+  if (customEmbeddingProvider) return "custom";
+  if (env.GEMINI_API_KEY) return "gemini";
+  if (env.OPENAI_API_KEY) return "openai";
+  return "none";
+}
+
+export function cosineSimilarity(vecA, vecB) {
+  if (
+    !Array.isArray(vecA) ||
+    !Array.isArray(vecB) ||
+    !vecA.length ||
+    vecA.length !== vecB.length
+  ) {
+    return 0;
+  }
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < vecA.length; i++) {
+    const a = Number(vecA[i]) || 0;
+    const b = Number(vecB[i]) || 0;
+    dot += a * b;
+    normA += a * a;
+    normB += b * b;
+  }
+  if (!normA || !normB) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+async function callGeminiEmbedding({ text, taskType, env = process.env }) {
+  const models = [
+    env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001",
+    "text-embedding-004",
+  ];
+  for (const model of [...new Set(models)]) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:embedContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: { parts: [{ text: text.slice(0, 4000) }] },
+        taskType: taskType || "RETRIEVAL_DOCUMENT",
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const values = data?.embedding?.values;
+      if (Array.isArray(values) && values.length) return values;
+    }
+    if (res.status !== 404) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini Embedding lỗi (${res.status}): ${errText.slice(0, 160)}`);
+    }
+  }
+  return [];
+}
+
+async function callOpenAIEmbedding({ text, env = process.env }) {
+  const baseUrl = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
+    /\/+$/,
+    "",
+  );
+  const model = env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small";
+  const res = await fetch(`${baseUrl}/embeddings`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model,
+      input: text.slice(0, 4000),
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`OpenAI Embedding lỗi (${res.status}): ${errText.slice(0, 160)}`);
+  }
+  const data = await res.json();
+  const values = data?.data?.[0]?.embedding;
+  return Array.isArray(values) ? values : [];
+}
+
+export async function embedText(
+  text,
+  { taskType = "RETRIEVAL_DOCUMENT", env = process.env } = {},
+) {
+  const input = typeof text === "string" ? text.trim() : "";
+  if (!input) return [];
+  if (customEmbeddingProvider) {
+    const vec = await customEmbeddingProvider({ text: input, taskType });
+    return Array.isArray(vec) ? vec : [];
+  }
+  const mode = getEmbeddingMode(env);
+  if (mode === "gemini") {
+    try {
+      return await callGeminiEmbedding({ text: input, taskType, env });
+    } catch (err) {
+      console.error("[AI] Lỗi Gemini Embedding, bỏ qua vector:", err.message);
+      return [];
+    }
+  }
+  if (mode === "openai") {
+    try {
+      return await callOpenAIEmbedding({ text: input, env });
+    } catch (err) {
+      console.error("[AI] Lỗi OpenAI Embedding, bỏ qua vector:", err.message);
+      return [];
+    }
+  }
+  return [];
 }
 
 async function callGemini({ systemPrompt, userPrompt, env = process.env }) {

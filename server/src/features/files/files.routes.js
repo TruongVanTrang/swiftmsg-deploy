@@ -34,6 +34,25 @@ router.post(
   upload.single("file"),
   async (req, res) => {
     if (!req.file) fail(422, "File required");
+    const rawDuration = Number(req.body?.durationSeconds ?? req.query?.durationSeconds ?? 0);
+    const durationSeconds =
+      Number.isFinite(rawDuration) && rawDuration > 0
+        ? Math.min(3600, Math.round(rawDuration * 10) / 10)
+        : 0;
+    let waveform = [];
+    const rawWaveform = req.body?.waveform;
+    if (typeof rawWaveform === "string" && rawWaveform.trim()) {
+      try {
+        const parsed = JSON.parse(rawWaveform);
+        if (Array.isArray(parsed)) {
+          waveform = parsed
+            .slice(0, 64)
+            .map((n) => Math.max(5, Math.min(100, Math.round(Number(n) || 0))));
+        }
+      } catch {
+        waveform = [];
+      }
+    }
     const objectKey = randomUUID();
     await storage.putObject({
       key: objectKey,
@@ -49,6 +68,8 @@ router.post(
         originalName: path.basename(req.file.originalname),
         mimeType: req.file.mimetype,
         sizeBytes: req.file.size,
+        durationSeconds,
+        waveform,
       });
       res.status(201).json(created);
     } catch (err) {

@@ -34,6 +34,7 @@ import AuthPage from "../features/auth/AuthPage";
 import FriendsDialog from "../features/friends/FriendsDialog";
 import CreateGroupDialog from "../features/groups/CreateGroupDialog";
 import CreatePollDialog from "../features/polls/CreatePollDialog";
+import ScheduleMessageDialog from "../features/scheduled/ScheduleMessageDialog";
 import MessageSearchDialog from "../features/messages/MessageSearchDialog";
 import MessageBubble from "../features/messages/MessageBubble";
 import Composer from "../features/messages/Composer";
@@ -191,6 +192,9 @@ export default function App() {
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
   const [creatingPoll, setCreatingPoll] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [schedulingBusy, setSchedulingBusy] = useState(false);
+  const [scheduledItems, setScheduledItems] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
@@ -317,17 +321,19 @@ export default function App() {
         m.userId?._id === currentUserId.current &&
         ["owner", "deputy"].includes(m.role),
     );
-    const [files, links, joinReqs] = await Promise.all([
+    const [files, links, joinReqs, schedRows] = await Promise.all([
       api.get(`/conversations/${conv._id}/attachments`).catch(() => []),
       api.get(`/conversations/${conv._id}/links`).catch(() => []),
       canReview
         ? api.get(`/conversations/${conv._id}/join-requests`).catch(() => [])
         : [],
+      api.get(`/conversations/${conv._id}/scheduled`).catch(() => []),
     ]);
     if (selectedConversation.current === conv._id) {
       setConversationFiles(files);
       setConversationLinks(links);
       setRequests(joinReqs);
+      setScheduledItems(schedRows);
     }
   }, []);
 
@@ -932,6 +938,38 @@ export default function App() {
     }
   };
 
+  const uploadVoice = async ({ file, durationSeconds, waveform }) => {
+    if (!file || !active) return;
+    const conversationId = active._id;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("durationSeconds", String(durationSeconds || 1));
+      if (Array.isArray(waveform) && waveform.length) {
+        form.append("waveform", JSON.stringify(waveform));
+      }
+      const attachment = await api.post(
+        "/attachments?conversationId=" + conversationId,
+        form,
+      );
+      await api.post("/conversations/" + conversationId + "/messages", {
+        attachmentId: attachment._id,
+        voice: true,
+        replyToId: reply?._id,
+        clientMessageId: crypto.randomUUID(),
+      });
+      setReply(null);
+      shouldScrollBottomRef.current = true;
+      await history(conversationId);
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Không thể gửi tin nhắn thoại");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const download = (m) =>
     attempt(async () => {
       for (const file of await api.get("/messages/" + m._id + "/attachments")) {
@@ -1446,6 +1484,33 @@ export default function App() {
             await refresh();
           } finally {
             setCreatingPoll(false);
+          }
+        }}
+      />
+
+      {/* Modal hẹn giờ gửi tin & nhắc hẹn */}
+      <ScheduleMessageDialog
+        key={scheduleDialogOpen ? `sched-${active?._id || ""}` : "sched-closed"}
+        open={scheduleDialogOpen}
+        conversationName={active?.name}
+        initialText={text}
+        busy={schedulingBusy}
+        onClose={() => setScheduleDialogOpen(false)}
+        onSchedule={async (payload) => {
+          if (!active) return;
+          setSchedulingBusy(true);
+          try {
+            await api.post(`/conversations/${active._id}/scheduled`, payload);
+            setScheduleDialogOpen(false);
+            if (text.trim() === payload.content) setText("");
+            setNotice(
+              payload.kind === "reminder"
+                ? "Đã tạo nhắc hẹn"
+                : "Đã đặt lịch gửi tin nhắn",
+            );
+            await loadSideAssets(active);
+          } finally {
+            setSchedulingBusy(false);
           }
         }}
       />
@@ -2580,8 +2645,10 @@ export default function App() {
                   onSendText={sendText}
                   onSendLike={sendQuickLike}
                   onSendFile={uploadAttachment}
+                  onSendVoice={uploadVoice}
                   onAskAi={askGroupAiInline}
                   onOpenPoll={() => setPollDialogOpen(true)}
+                  onOpenSchedule={() => setScheduleDialogOpen(true)}
                   onTypingChange={(typing) => {
                     if (!active?._id) return;
                     socket.emit(typing ? "typing.start" : "typing.stop", {
@@ -2626,6 +2693,17 @@ export default function App() {
               files={conversationFiles}
               links={conversationLinks}
               requests={requests}
+              scheduledItems={scheduledItems}
+              onOpenSchedule={() => setScheduleDialogOpen(true)}
+              onCancelScheduled={(schedId) =>
+                attempt(async () => {
+                  await api.delete(`/scheduled/${schedId}`);
+                  setNotice("Đã hủy lịch hẹn");
+                  setScheduledItems((prev) =>
+                    prev.filter((item) => item._id !== schedId),
+                  );
+                })
+              }
               onClose={() => setInfoOpen(false)}
               onTogglePin={() => handleTogglePinConv(active)}
               onToggleMute={() => handleToggleMuteConv(active)}

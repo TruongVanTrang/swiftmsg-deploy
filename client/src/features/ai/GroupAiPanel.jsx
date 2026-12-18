@@ -12,6 +12,10 @@ import {
   Send,
   ExternalLink,
   Cpu,
+  ListTodo,
+  Plus,
+  Trash2,
+  Check,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
@@ -43,6 +47,9 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
   const [tab, setTab] = useState("summary");
   const [docs, setDocs] = useState([]);
   const [history, setHistory] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [extractingTasks, setExtractingTasks] = useState(false);
   const [aiStatus, setAiStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -57,13 +64,15 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
     setLoading(true);
     setError("");
     try {
-      const [docRows, reqRows, statusRes] = await Promise.all([
+      const [docRows, reqRows, statusRes, taskRows] = await Promise.all([
         api.get(`/groups/${groupId}/ai/documents`),
         api.get(`/groups/${groupId}/ai/requests`),
         api.get(`/groups/${groupId}/ai/status`).catch(() => null),
+        api.get(`/groups/${groupId}/ai/tasks`).catch(() => []),
       ]);
       setDocs(docRows);
       setHistory(reqRows);
+      setTasks(taskRows);
       if (statusRes) setAiStatus(statusRes);
     } catch (err) {
       setError(err.message);
@@ -80,11 +89,13 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
         api.get(`/groups/${groupId}/ai/documents`),
         api.get(`/groups/${groupId}/ai/requests`),
         api.get(`/groups/${groupId}/ai/status`).catch(() => null),
+        api.get(`/groups/${groupId}/ai/tasks`).catch(() => []),
       ])
-        .then(([docRows, reqRows, statusRes]) => {
+        .then(([docRows, reqRows, statusRes, taskRows]) => {
           if (!cancelled) {
             setDocs(docRows);
             setHistory(reqRows);
+            setTasks(taskRows);
             if (statusRes) setAiStatus(statusRes);
             setError("");
           }
@@ -165,7 +176,67 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
     }
   };
 
+  const handleExtractTasks = async () => {
+    if (!groupId || extractingTasks) return;
+    setExtractingTasks(true);
+    setError("");
+    try {
+      const res = await api.post(`/groups/${groupId}/ai/tasks/extract`);
+      if (Array.isArray(res?.tasks)) setTasks(res.tasks);
+      const count = res?.created?.length || 0;
+      pushToast(
+        count > 0
+          ? `AI đã trích xuất thêm ${count} đầu việc mới`
+          : "Không phát hiện thêm đầu việc mới nào",
+        count > 0 ? "success" : "info",
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExtractingTasks(false);
+    }
+  };
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+    const title = newTaskTitle.trim();
+    if (!groupId || !title) return;
+    setError("");
+    try {
+      const created = await api.post(`/groups/${groupId}/ai/tasks`, { title });
+      setTasks((prev) => [created, ...prev]);
+      setNewTaskTitle("");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleToggleTask = async (task) => {
+    const nextStatus = task.status === "done" ? "todo" : "done";
+    try {
+      const updated = await api.patch(
+        `/groups/${groupId}/ai/tasks/${task._id}`,
+        { status: nextStatus },
+      );
+      setTasks((prev) =>
+        prev.map((item) => (item._id === task._id ? updated : item)),
+      );
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    try {
+      await api.delete(`/groups/${groupId}/ai/tasks/${taskId}`);
+      setTasks((prev) => prev.filter((item) => item._id !== taskId));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const readyCount = docs.filter((d) => d.aiIndexStatus === "ready").length;
+  const openTasksCount = tasks.filter((t) => t.status !== "done").length;
   const currentKind = TAB_TO_KIND[tab];
   const visibleHistory = currentKind
     ? history.filter((item) => item.kind === currentKind)
@@ -184,7 +255,11 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
               <Cpu size={11} />
               {LLM_LABEL[aiStatus.llmMode] || aiStatus.llmMode}
               {" · "}
-              {aiStatus.workerMode === "bullmq" ? "Redis Worker" : "Xử lý nội bộ"}
+              {aiStatus.retrievalMode === "hybrid"
+                ? `Hybrid Vector (${aiStatus.embeddedChunks}/${aiStatus.totalChunks})`
+                : aiStatus.embeddingMode && aiStatus.embeddingMode !== "none"
+                  ? "Vector sẵn sàng"
+                  : "Từ khóa"}
             </small>
           )}
         </div>
@@ -204,6 +279,7 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
           ["summary", "Tóm tắt"],
           ["decisions", "Quyết định"],
           ["qa", "Hỏi tài liệu"],
+          ["tasks", `Đầu việc (${openTasksCount})`],
           ["documents", `Tài liệu (${readyCount}/${docs.length})`],
         ].map(([key, label]) => (
           <button
@@ -228,7 +304,120 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
         </div>
       )}
 
-      {tab === "documents" ? (
+      {tab === "tasks" ? (
+        <div className="ai-panel-section">
+          <div className="ztask-toolbar">
+            <button
+              type="button"
+              className="primary ai-action-btn"
+              disabled={extractingTasks}
+              onClick={handleExtractTasks}
+            >
+              {extractingTasks ? (
+                <LoaderCircle size={15} className="spin" />
+              ) : (
+                <Sparkles size={15} />
+              )}
+              {extractingTasks
+                ? "AI đang trích xuất…"
+                : "Trích xuất đầu việc từ chat"}
+            </button>
+          </div>
+
+          <form className="ztask-form" onSubmit={handleCreateTask}>
+            <input
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder="Thêm đầu việc thủ công…"
+              maxLength={300}
+            />
+            <button
+              type="submit"
+              className="secondary"
+              disabled={!newTaskTitle.trim()}
+              title="Thêm đầu việc"
+              aria-label="Thêm đầu việc"
+            >
+              <Plus size={15} />
+            </button>
+          </form>
+
+          {tasks.length === 0 ? (
+            <div className="ai-empty-box">
+              <ListTodo size={22} />
+              <p>
+                Chưa có đầu việc nào. Bấm{" "}
+                <strong>Trích xuất đầu việc từ chat</strong> để AI tự động gom
+                các việc cần làm từ cuộc trò chuyện nhóm.
+              </p>
+            </div>
+          ) : (
+            <div className="ztask-list">
+              {tasks.map((task) => {
+                const isDone = task.status === "done";
+                return (
+                  <div
+                    key={task._id}
+                    className={`ztask-item ${isDone ? "is-done" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={`ztask-check ${isDone ? "is-checked" : ""}`}
+                      aria-label={
+                        isDone ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"
+                      }
+                      onClick={() => handleToggleTask(task)}
+                    >
+                      {isDone && <Check size={12} />}
+                    </button>
+                    <div className="ztask-content">
+                      <p className="ztask-title">{task.title}</p>
+                      <div className="ztask-meta">
+                        {task.extractedByAi && (
+                          <span className="ztask-pill is-ai">
+                            <Sparkles size={10} />
+                            AI
+                          </span>
+                        )}
+                        {task.assigneeName && (
+                          <span className="ztask-pill">{task.assigneeName}</span>
+                        )}
+                        {task.dueText && (
+                          <span className="ztask-pill is-due">
+                            <Clock size={10} />
+                            {task.dueText}
+                          </span>
+                        )}
+                        {task.sourceMessageId && (
+                          <button
+                            type="button"
+                            className="ztask-jump-btn"
+                            onClick={() =>
+                              onJumpToMessage?.(task.sourceMessageId)
+                            }
+                          >
+                            <ExternalLink size={10} />
+                            Nguồn
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button ztask-del-btn"
+                      title="Xóa đầu việc"
+                      aria-label="Xóa đầu việc"
+                      onClick={() => handleDeleteTask(task._id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : tab === "documents" ? (
         <div className="ai-panel-section">
           <div className="ai-section-head">
             <span>Trạng thái xử lý tài liệu</span>
