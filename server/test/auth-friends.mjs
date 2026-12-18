@@ -394,29 +394,44 @@ try {
     undefined,
     nonceCookie,
   );
+  assert.equal(onboard.requiresEmailOtp, true);
+  const { data: gChallenge } = await request(
+    "POST",
+    "/auth/email-verifications",
+    { email: onboard.email },
+    201,
+  );
+  const { data: gProof } = await request(
+    "POST",
+    `/auth/email-verifications/${gChallenge.verificationId}/confirmations`,
+    { email: onboard.email, code: delivered.get(onboard.email) },
+    201,
+  );
   const { data: googleSession } = await request(
     "POST",
     "/auth/google-registrations",
     {
       onboardingToken: onboard.onboardingToken,
+      registrationToken: gProof.registrationToken,
       phone: "0912345604",
       displayName: "Google User",
+      password: "StrongPassword1!",
+      confirmPassword: "StrongPassword1!",
     },
     201,
   );
   assert.ok(googleSession.accessToken);
   assert.equal(await OAuthIdentity.countDocuments(), 1);
-  assert.equal(
+  assert.ok(
     await User.findById(googleSession.user._id)
       .select("+passwordHash")
       .then((u) => u.passwordHash),
-    undefined,
   );
   await request(
     "POST",
     "/auth/sessions",
     { phone: "0912345604", password: "StrongPassword1!" },
-    401,
+    201,
   );
   const { data: cfg2, cookie: nonce2 } = await request(
     "GET",

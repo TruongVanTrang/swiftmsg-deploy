@@ -404,10 +404,7 @@ export function createAuthRouter({
       );
       return openSession(res, existingUser);
     }
-    const requiresEmailOtp = !(
-      payload.email.endsWith("@gmail.com") ||
-      (payload.email_verified === true && payload.hd)
-    );
+    const requiresEmailOtp = true;
     const onboardingToken = jwt.sign(
       {
         providerSubject: payload.sub,
@@ -438,7 +435,9 @@ export function createAuthRouter({
         "google-onboarding",
       ),
       phone = phoneValue(req.body.phone),
-      displayName = nameValue(req.body.displayName);
+      displayName = nameValue(req.body.displayName),
+      password = passwordValue(req.body.password, req.body.confirmPassword),
+      passwordHash = await bcrypt.hash(password, 12);
     let user;
     await mongoose.connection.transaction(async (session) => {
       let proof;
@@ -454,6 +453,7 @@ export function createAuthRouter({
             email: payload.email,
             phone,
             displayName,
+            passwordHash,
             emailVerifiedAt: proof?.verifiedAt || new Date(),
           },
         ],

@@ -22,6 +22,8 @@ services:
         value: gemini-3.5-flash-lite
       - key: STORAGE_DRIVER
         value: local
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

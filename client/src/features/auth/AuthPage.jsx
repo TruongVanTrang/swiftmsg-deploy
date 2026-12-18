@@ -188,9 +188,7 @@ export default function AuthPage({ onAuthenticated }) {
       });
     }
     run(async () => {
-      if (!google) {
-        validateStrongPassword(data.password, data.confirmPassword);
-      }
+      validateStrongPassword(data.password, data.confirmPassword);
       const result = await api.post(
         google ? "/auth/google-registrations" : "/auth/registrations",
         {
@@ -482,60 +480,58 @@ export default function AuthPage({ onAuthenticated }) {
                   {fieldError("phone")}
                 </label>
 
-                {!google && (
-                  <>
-                    <label className="swift-field">
-                      <span>Mật khẩu</span>
-                      <div className="password-input">
-                        <input
-                          name="password"
-                          type={showPassword ? "text" : "password"}
-                          minLength={mode === "register" ? 8 : undefined}
-                          required
-                          autoComplete={
-                            mode === "login"
-                              ? "current-password"
-                              : "new-password"
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={
-                            showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"
-                          }
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? (
-                            <EyeOff size={17} />
-                          ) : (
-                            <Eye size={17} />
-                          )}
-                        </button>
-                      </div>
-                      {mode === "register" && (
-                        <small>
-                          Tối thiểu 8 ký tự, có chữ hoa, thường, số &amp; ký tự
-                          đặc biệt.
-                        </small>
-                      )}
-                      {fieldError("password")}
-                    </label>
-
+                <>
+                  <label className="swift-field">
+                    <span>Mật khẩu</span>
+                    <div className="password-input">
+                      <input
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        minLength={mode === "register" ? 8 : undefined}
+                        required
+                        autoComplete={
+                          mode === "login"
+                            ? "current-password"
+                            : "new-password"
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={
+                          showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"
+                        }
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? (
+                          <EyeOff size={17} />
+                        ) : (
+                          <Eye size={17} />
+                        )}
+                      </button>
+                    </div>
                     {mode === "register" && (
-                      <label className="swift-field">
-                        <span>Xác nhận mật khẩu</span>
-                        <input
-                          name="confirmPassword"
-                          type={showPassword ? "text" : "password"}
-                          required
-                          autoComplete="new-password"
-                        />
-                        {fieldError("confirmPassword")}
-                      </label>
+                      <small>
+                        Tối thiểu 8 ký tự, có chữ hoa, thường, số &amp; ký tự
+                        đặc biệt.
+                      </small>
                     )}
-                  </>
-                )}
+                    {fieldError("password")}
+                  </label>
+
+                  {mode === "register" && (
+                    <label className="swift-field">
+                      <span>Xác nhận mật khẩu</span>
+                      <input
+                        name="confirmPassword"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        autoComplete="new-password"
+                      />
+                      {fieldError("confirmPassword")}
+                    </label>
+                  )}
+                </>
               </>
             )}
 
