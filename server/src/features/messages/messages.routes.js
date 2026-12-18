@@ -382,6 +382,9 @@ router.get("/messages/:id/attachments", async (req, res) => {
 router.post("/messages/:id/forwards", async (req, res) => {
   const source = await Message.findById(req.params.id);
   if (!source || source.recalledAt) fail(404, "Not found");
+  if (source.type === "poll") {
+    fail(422, "Không thể chuyển tiếp tin nhắn bình chọn");
+  }
   await membership(source.conversationId, req.user._id);
   await membership(req.body.conversationId, req.user._id);
 

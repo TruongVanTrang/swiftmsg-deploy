@@ -144,7 +144,13 @@ router.post("/groups/:id/ai/documents/:fileId/reindex", async (req, res) => {
 
 router.get("/groups/:id/ai/requests", async (req, res) => {
   await requireAiGroup(req.params.id, req.user._id);
-  const rows = await AiRequest.find({ groupId: req.params.id })
+  const rows = await AiRequest.find({
+    groupId: req.params.id,
+    $or: [
+      { kind: { $ne: "summary" } },
+      { kind: "summary", requesterId: req.user._id },
+    ],
+  })
     .sort({ createdAt: -1 })
     .limit(30)
     .populate("requesterId", "displayName")
@@ -185,11 +191,28 @@ router.post("/groups/:id/ai/documents/ask", async (req, res) => {
   if (!question || question.length > 500) {
     fail(422, "Vui lòng nhập câu hỏi từ 1 đến 500 ký tự");
   }
+  const rawFileIds = req.body?.fileIds;
+  let fileIds = [];
+  if (rawFileIds !== undefined) {
+    if (!Array.isArray(rawFileIds)) {
+      fail(422, "Danh sách tài liệu chọn không hợp lệ");
+    }
+    fileIds = [...new Set(rawFileIds.map((id) => String(id).trim()).filter(Boolean))];
+    if (fileIds.length > 3) {
+      fail(422, "Chỉ được chọn tối đa 3 tài liệu cùng lúc");
+    }
+  }
+  const shareToChat = Boolean(req.body?.shareToChat);
   const output = await askGroupDocuments({
     groupId: req.params.id,
     userId: req.user._id,
     question,
+    fileIds,
+    shareToChat,
   });
+  if (output.message) {
+    await notify(req, req.params.id, "message.created", output.message);
+  }
   res.status(201).json(output);
 });
 

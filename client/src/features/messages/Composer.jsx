@@ -801,7 +801,7 @@ export default function Composer({
           rows={1}
           placeholder={
             effectiveAiMode
-              ? "Hỏi SwiftMsg AI về tin nhắn, quyết định hoặc tài liệu nhóm…"
+              ? "Hỏi SwiftMsg AI về tin nhắn hoặc tài liệu nhóm…"
               : `Nhập tin nhắn tới ${active.name}…`
           }
           value={text}

@@ -148,7 +148,12 @@ export default function App() {
   const handleToggleConvLabel = async (conv, labelId) => {
     if (!conv?._id) return;
     const current = conv.labelIds || [];
-    const nextIds = current.includes(labelId)
+    const removing = current.includes(labelId);
+    if (!removing && current.length >= 2) {
+      pushToast("Chỉ được chọn tối đa 2 thẻ phân loại cho mỗi hội thoại", "info");
+      return;
+    }
+    const nextIds = removing
       ? current.filter((id) => id !== labelId)
       : [...current, labelId];
     try {

@@ -281,18 +281,26 @@ export default function ConversationInfoDrawer({
         {/* Thẻ phân loại hội thoại (Chat Labels) */}
         {chatLabels.length > 0 && onToggleLabel && (
           <AccordionSection
-            title="Thẻ phân loại"
+            title="Thẻ phân loại (tối đa 2)"
             count={(active.labelIds || []).length}
             icon={Tag}
             defaultOpen={true}
           >
             <div className="zinfo-label-grid">
               {chatLabels.map((lbl) => {
-                const selected = (active.labelIds || []).includes(lbl.id);
+                const selectedIds = active.labelIds || [];
+                const selected = selectedIds.includes(lbl.id);
+                const disabled = !selected && selectedIds.length >= 2;
                 return (
                   <button
                     key={lbl.id}
                     type="button"
+                    disabled={disabled}
+                    title={
+                      disabled
+                        ? "Chỉ được chọn tối đa 2 thẻ phân loại"
+                        : lbl.name
+                    }
                     className={`zinfo-label-toggle ${selected ? "is-selected" : ""}`}
                     style={{ "--zlabel-color": lbl.color }}
                     onClick={() => onToggleLabel(active, lbl.id)}

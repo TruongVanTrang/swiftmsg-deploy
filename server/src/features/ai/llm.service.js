@@ -131,28 +131,42 @@ export async function embedText(
 }
 
 async function callGemini({ systemPrompt, userPrompt, env = process.env }) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
-    }),
-  });
-  if (!res.ok) {
+  const candidates = [
+    ...new Set([
+      env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      "gemini-3.5-flash-lite",
+      "gemini-3-flash-preview",
+    ]),
+  ];
+  let lastError = null;
+  for (const model of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 512 },
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("")
+        .trim();
+      if (!text) throw new Error("Gemini không trả về nội dung");
+      return text;
+    }
     const errText = await res.text().catch(() => "");
-    throw new Error(`Gemini API lỗi (${res.status}): ${errText.slice(0, 200)}`);
+    lastError = new Error(
+      `Gemini API lỗi (${res.status}): ${errText.slice(0, 200)}`,
+    );
+    // Nếu model cũ trả về 404 NOT_FOUND thì thử model kế tiếp
+    if (res.status !== 404) throw lastError;
   }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text || "")
-    .join("")
-    .trim();
-  if (!text) throw new Error("Gemini không trả về nội dung");
-  return text;
+  throw lastError || new Error("Không tìm thấy model Gemini khả dụng");
 }
 
 async function callOpenAI({ systemPrompt, userPrompt, env = process.env }) {

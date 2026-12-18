@@ -321,7 +321,7 @@ export default function ConversationList({
                         {c.labelIds
                           .map((id) => labelMap.get(id))
                           .filter(Boolean)
-                          .slice(0, 3)
+                          .slice(0, 2)
                           .map((lbl) => (
                             <span
                               key={lbl.id}

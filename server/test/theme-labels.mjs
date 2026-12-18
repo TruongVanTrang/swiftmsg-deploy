@@ -129,6 +129,15 @@ try {
   );
   assert.deepEqual(pref.labelIds, ["do-an", "vip"]);
 
+  // Assigning > 2 labels to a single conversation is rejected (422)
+  await request(
+    "PATCH",
+    `/conversations/${chat._id}/preferences`,
+    { labelIds: ["do-an", "vip", "ban-be"] },
+    a.accessToken,
+    422,
+  );
+
   // Filter by labelId returns chat for A, but NOT for B (B has no labels)
   const listA = await request(
     "GET",

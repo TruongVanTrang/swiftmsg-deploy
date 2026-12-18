@@ -280,6 +280,15 @@ try {
   );
   assert.ok(closedSingle.closedAt);
 
+  // Poll messages cannot be forwarded (422)
+  await request(
+    "POST",
+    `/messages/${singleRes.message._id}/forwards`,
+    { conversationId: direct._id, clientMessageId: randomUUID() },
+    owner.accessToken,
+    422,
+  );
+
   // Voting after close returns 409
   await request(
     "POST",

@@ -16,6 +16,8 @@ import {
   Plus,
   Trash2,
   Check,
+  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { socket } from "../../shared/socket";
@@ -32,7 +34,6 @@ const INDEX_META = {
 
 const TAB_TO_KIND = {
   summary: "summary",
-  decisions: "decision_search",
   qa: "document_ask",
 };
 
@@ -54,6 +55,9 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [question, setQuestion] = useState("");
+  const [selectedDocIds, setSelectedDocIds] = useState([]);
+  const [shareToChat, setShareToChat] = useState(true);
+  const [expandedResultMap, setExpandedResultMap] = useState({});
   const [error, setError] = useState("");
   const [reindexingId, setReindexingId] = useState(null);
 
@@ -145,7 +149,54 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
       });
       if (res?.request) {
         setHistory((prev) => [res.request, ...prev]);
+      } else {
+        pushToast(
+          res?.message ||
+            "Bạn đã đọc hết tin nhắn trong nhóm, không có tin chưa đọc mới.",
+          "info",
+        );
       }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const toggleSelectedDoc = (fileId) => {
+    setSelectedDocIds((prev) => {
+      if (prev.includes(fileId)) {
+        return prev.filter((id) => id !== fileId);
+      }
+      if (prev.length >= 3) {
+        pushToast("Chỉ được chọn tối đa 3 tài liệu cùng lúc", "info");
+        return prev;
+      }
+      return [...prev, fileId];
+    });
+  };
+
+  const submitDocQuestion = async (rawQ) => {
+    const q = (rawQ ?? question).trim();
+    if (!groupId || !q || running) return;
+    setRunning(true);
+    setError("");
+    try {
+      const validSelected = selectedDocIds.filter((id) =>
+        docs.some((d) => d._id === id && d.aiIndexStatus === "ready"),
+      );
+      const res = await api.post(`/groups/${groupId}/ai/documents/ask`, {
+        question: q,
+        fileIds: validSelected,
+        shareToChat,
+      });
+      if (res?.request) {
+        setHistory((prev) => [res.request, ...prev]);
+      }
+      if (res?.message) {
+        pushToast("Đã gửi kết quả AI vào đoạn chat nhóm", "success");
+      }
+      setQuestion("");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -155,25 +206,7 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
 
   const runQuestion = async (e) => {
     e.preventDefault();
-    const q = question.trim();
-    if (!groupId || !q || running) return;
-    setRunning(true);
-    setError("");
-    try {
-      const endpoint =
-        tab === "decisions"
-          ? `/groups/${groupId}/ai/decisions/search`
-          : `/groups/${groupId}/ai/documents/ask`;
-      const res = await api.post(endpoint, { question: q });
-      if (res?.request) {
-        setHistory((prev) => [res.request, ...prev]);
-      }
-      setQuestion("");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setRunning(false);
-    }
+    await submitDocQuestion(question);
   };
 
   const handleExtractTasks = async () => {
@@ -235,7 +268,11 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
     }
   };
 
-  const readyCount = docs.filter((d) => d.aiIndexStatus === "ready").length;
+  const readyDocs = docs.filter((d) => d.aiIndexStatus === "ready");
+  const readyCount = readyDocs.length;
+  const effectiveSelectedDocIds = selectedDocIds.filter((id) =>
+    readyDocs.some((d) => d._id === id),
+  );
   const openTasksCount = tasks.filter((t) => t.status !== "done").length;
   const currentKind = TAB_TO_KIND[tab];
   const visibleHistory = currentKind
@@ -277,7 +314,6 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
       <div className="ai-panel-tabs" role="tablist">
         {[
           ["summary", "Tóm tắt"],
-          ["decisions", "Quyết định"],
           ["qa", "Hỏi tài liệu"],
           ["tasks", `Đầu việc (${openTasksCount})`],
           ["documents", `Tài liệu (${readyCount}/${docs.length})`],
@@ -523,37 +559,102 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
               </button>
             </div>
           ) : (
-            <form className="ai-question-form" onSubmit={runQuestion}>
-              <input
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder={
-                  tab === "decisions"
-                    ? "Hỏi về quyết định đã chốt (VD: chốt dùng DB gì?)…"
-                    : "Đặt câu hỏi từ tài liệu nhóm…"
-                }
-                maxLength={500}
-                disabled={running}
-              />
-              <button
-                type="submit"
-                className="primary"
-                disabled={running || !question.trim()}
-                aria-label="Gửi câu hỏi AI"
-              >
-                {running ? (
-                  <LoaderCircle size={15} className="spin" />
+            <>
+              <div className="zdoc-picker">
+                <div className="zdoc-picker-head">
+                  <span>
+                    Chọn tài liệu ({effectiveSelectedDocIds.length}/3)
+                  </span>
+                  {effectiveSelectedDocIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="zdoc-clear-btn"
+                      onClick={() => setSelectedDocIds([])}
+                      disabled={running}
+                    >
+                      Bỏ chọn
+                    </button>
+                  )}
+                </div>
+                {readyDocs.length === 0 ? (
+                  <small className="ai-hint-note">
+                    Chưa có tài liệu nào ở trạng thái Sẵn sàng.
+                  </small>
                 ) : (
-                  <Send size={15} />
+                  <div className="zdoc-picker-list">
+                    {readyDocs.map((doc) => {
+                      const checked = effectiveSelectedDocIds.includes(doc._id);
+                      const disabled =
+                        running ||
+                        (!checked && effectiveSelectedDocIds.length >= 3);
+                      return (
+                        <label
+                          key={doc._id}
+                          className={`zdoc-picker-item ${checked ? "is-checked" : ""} ${disabled && !checked ? "is-disabled" : ""}`}
+                          title={
+                            disabled && !checked
+                              ? "Chỉ được chọn tối đa 3 tài liệu"
+                              : doc.originalName
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={disabled}
+                            onChange={() => toggleSelectedDoc(doc._id)}
+                          />
+                          <FileText size={13} />
+                          <span className="zdoc-picker-name">
+                            {doc.originalName}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
-            </form>
-          )}
+              </div>
 
-          {tab === "qa" && (
-            <small className="ai-hint-note">
-              Đang có <b>{readyCount}</b> tài liệu sẵn sàng để AI trích dẫn.
-            </small>
+              <form className="ai-question-form" onSubmit={runQuestion}>
+                <input
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Hỏi nội dung, tóm tắt, so sánh hoặc xin gợi ý…"
+                  maxLength={500}
+                  disabled={running}
+                />
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={running || !question.trim()}
+                  aria-label="Gửi câu hỏi AI"
+                >
+                  {running ? (
+                    <LoaderCircle size={15} className="spin" />
+                  ) : (
+                    <Send size={15} />
+                  )}
+                </button>
+              </form>
+
+              {effectiveSelectedDocIds.length === 0 &&
+                question.trim().length > 0 &&
+                readyDocs.length > 0 && (
+                  <small className="zdoc-select-hint" role="status">
+                    Gợi ý: Bạn hãy tích chọn ít nhất 1 tài liệu ở khung trên
+                    (tối đa 3) để AI trả lời đúng trọng tâm hơn.
+                  </small>
+                )}
+
+              <label className="zdoc-share-toggle">
+                <input
+                  type="checkbox"
+                  checked={shareToChat}
+                  onChange={(e) => setShareToChat(e.target.checked)}
+                  disabled={running}
+                />
+                <span>Đăng kết quả chung vào đoạn chat nhóm</span>
+              </label>
+            </>
           )}
 
           <div className="ai-result-list">
@@ -563,53 +664,101 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
                 <p>
                   {tab === "summary"
                     ? "Bấm nút phía trên để AI tóm tắt tin nhắn chưa đọc kèm liên kết đến tin gốc."
-                    : tab === "decisions"
-                      ? "Đặt câu hỏi tự nhiên để AI tìm lại các quyết định nhóm đã chốt."
-                      : "Hỏi đáp trực tiếp từ nội dung các tài liệu đã tải lên nhóm."}
+                    : "Hỏi đáp trực tiếp từ nội dung các tài liệu đã tải lên nhóm."}
                 </p>
               </div>
             ) : (
-              visibleHistory.map((item) => (
-                <article key={item._id} className="ai-result-card">
-                  <div className="ai-result-head">
-                    <b>{item.prompt || "Yêu cầu AI"}</b>
-                    <time>
-                      {new Date(item.createdAt).toLocaleTimeString("vi-VN", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </time>
-                  </div>
-                  <div className="ai-result-body">{item.result}</div>
-                  {item.sourceIds?.length > 0 && (
-                    <div className="ai-sources">
-                      <span className="ai-sources-title">Nguồn tham chiếu:</span>
-                      <div className="ai-source-chips">
-                        {item.sourceIds.map((src, idx) => {
-                          const targetMsgId =
-                            src.messageId ||
-                            (src.type === "message" ? src.refId : "");
-                          return (
-                            <button
-                              type="button"
-                              key={`${src.refId}-${idx}`}
-                              className="ai-source-chip"
-                              disabled={!targetMsgId}
-                              title="Nhấn để mở nguồn trong cuộc trò chuyện"
-                              onClick={() =>
-                                targetMsgId && onJumpToMessage?.(targetMsgId)
-                              }
-                            >
-                              <ExternalLink size={11} />
-                              <span>{src.label || "Xem nguồn"}</span>
-                            </button>
-                          );
+              visibleHistory.map((item, idx) => {
+                const isExpanded =
+                  item._id in expandedResultMap
+                    ? expandedResultMap[item._id]
+                    : idx === 0;
+                const firstLine =
+                  (item.result || "")
+                    .split(/\r?\n/)
+                    .map((line) => line.trim())
+                    .find(Boolean) || "";
+                const toggleExpand = () =>
+                  setExpandedResultMap((prev) => ({
+                    ...prev,
+                    [item._id]: !isExpanded,
+                  }));
+
+                return (
+                  <article
+                    key={item._id}
+                    className={`ai-result-card ${isExpanded ? "is-expanded" : "is-collapsed"}`}
+                  >
+                    <button
+                      type="button"
+                      className="ai-result-head zai-result-toggle"
+                      aria-expanded={isExpanded}
+                      onClick={toggleExpand}
+                      title={isExpanded ? "Thu gọn" : "Xem chi tiết"}
+                    >
+                      <span className="zai-result-chevron" aria-hidden="true">
+                        {isExpanded ? (
+                          <ChevronDown size={15} />
+                        ) : (
+                          <ChevronRight size={15} />
+                        )}
+                      </span>
+                      <b className="zai-result-title">
+                        {item.prompt || "Yêu cầu AI"}
+                      </b>
+                      <time>
+                        {new Date(item.createdAt).toLocaleTimeString("vi-VN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
+                      </time>
+                    </button>
+
+                    {isExpanded ? (
+                      <>
+                        <div className="ai-result-body">{item.result}</div>
+                        {item.sourceIds?.length > 0 && (
+                          <div className="ai-sources">
+                            <span className="ai-sources-title">
+                              Nguồn tham chiếu:
+                            </span>
+                            <div className="ai-source-chips">
+                              {item.sourceIds.map((src, sIdx) => {
+                                const targetMsgId =
+                                  src.messageId ||
+                                  (src.type === "message" ? src.refId : "");
+                                return (
+                                  <button
+                                    type="button"
+                                    key={`${src.refId}-${sIdx}`}
+                                    className="ai-source-chip"
+                                    disabled={!targetMsgId}
+                                    title="Nhấn để mở nguồn trong cuộc trò chuyện"
+                                    onClick={() =>
+                                      targetMsgId &&
+                                      onJumpToMessage?.(targetMsgId)
+                                    }
+                                  >
+                                    <ExternalLink size={11} />
+                                    <span>{src.label || "Xem nguồn"}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div
+                        className="zai-result-preview"
+                        onClick={toggleExpand}
+                      >
+                        {firstLine}
                       </div>
-                    </div>
-                  )}
-                </article>
-              ))
+                    )}
+                  </article>
+                );
+              })
             )}
           </div>
         </div>

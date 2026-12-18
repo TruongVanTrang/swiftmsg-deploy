@@ -100,7 +100,7 @@ router.patch("/conversations/:id/preferences", async (req, res) => {
     patch.muted = req.body.muted;
   }
   if ("labelIds" in req.body) {
-    if (!Array.isArray(req.body.labelIds) || req.body.labelIds.length > 10)
+    if (!Array.isArray(req.body.labelIds))
       fail(422, "Danh sách nhãn không hợp lệ");
     const unique = [];
     for (const id of req.body.labelIds) {
@@ -109,6 +109,8 @@ router.patch("/conversations/:id/preferences", async (req, res) => {
       const clean = id.trim();
       if (!unique.includes(clean)) unique.push(clean);
     }
+    if (unique.length > 2)
+      fail(422, "Chỉ được chọn tối đa 2 thẻ phân loại cho mỗi hội thoại");
     patch.labelIds = unique;
   }
   if (!Object.keys(patch).length && !Object.keys(unset).length)

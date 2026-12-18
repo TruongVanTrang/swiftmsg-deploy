@@ -194,7 +194,14 @@ try {
   assert.equal(firstTask.extractedByAi, true);
   assert.equal(String(firstTask.sourceMessageId), String(m1._id));
 
-  // 2. Re-extracting does not create duplicates
+  // 2. Re-extracting does not create duplicates (even after marking a task done)
+  await request(
+    "PATCH",
+    `/groups/${aiGroup._id}/ai/tasks/${firstTask._id}`,
+    { status: "done" },
+    u1.accessToken,
+    200,
+  );
   const extractedAgain = await request(
     "POST",
     `/groups/${aiGroup._id}/ai/tasks/extract`,

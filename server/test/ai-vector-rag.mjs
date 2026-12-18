@@ -176,11 +176,11 @@ try {
     return { att, msg };
   }
 
-  await uploadDoc(
+  const d1 = await uploadDoc(
     "ke-hoach-tai-chinh.txt",
     "Dự án dự kiến cần 15 triệu đồng cho hạ tầng cloud và tên miền trong năm đầu.",
   );
-  await uploadDoc(
+  const d2 = await uploadDoc(
     "quy-chuan-bao-mat.txt",
     "Hệ thống dùng JWT access token và mã hóa mật khẩu bằng bcryptjs.",
   );
@@ -228,6 +228,37 @@ try {
     `Expected finance doc ranked #1, got: ${askRes.request.sourceIds[0].label}`,
   );
   assert.ok(askRes.request.sourceIds[0].label.includes("%"));
+
+  // 4. Reject selecting > 3 documents (422)
+  await request(
+    "POST",
+    `/groups/${group._id}/ai/documents/ask`,
+    {
+      question: "So sánh các file",
+      fileIds: ["id1", "id2", "id3", "id4"],
+    },
+    u1.accessToken,
+    422,
+  );
+
+  // 5. Select 2 specific documents + shareToChat: true -> balanced sources & AI message posted to group
+  const compareRes = await request(
+    "POST",
+    `/groups/${group._id}/ai/documents/ask`,
+    {
+      question: "So sánh ngắn gọn và gợi ý hành động",
+      fileIds: [d1.att._id, d2.att._id],
+      shareToChat: true,
+    },
+    u1.accessToken,
+    201,
+  );
+  assert.equal(compareRes.found, true);
+  assert.ok(compareRes.message, "Expected AI message to be posted to group chat");
+  assert.equal(compareRes.message.type, "ai");
+  const sourceLabels = compareRes.request.sourceIds.map((s) => s.label).join(" ");
+  assert.ok(sourceLabels.includes("ke-hoach-tai-chinh.txt"));
+  assert.ok(sourceLabels.includes("quy-chuan-bao-mat.txt"));
 
   console.log("ai-vector-rag test passed!");
 } finally {

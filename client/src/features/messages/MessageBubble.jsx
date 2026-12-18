@@ -379,14 +379,16 @@ export default function MessageBubble({
               >
                 <Reply size={15} />
               </button>
-              <button
-                type="button"
-                title="Chuyển tiếp"
-                aria-label="Chuyển tiếp"
-                onClick={() => onForward(message)}
-              >
-                <Forward size={15} />
-              </button>
+              {message.type !== "poll" && (
+                <button
+                  type="button"
+                  title="Chuyển tiếp"
+                  aria-label="Chuyển tiếp"
+                  onClick={() => onForward(message)}
+                >
+                  <Forward size={15} />
+                </button>
+              )}
               <button
                 type="button"
                 title={isPinned ? "Đã ghim" : "Ghim tin nhắn"}
