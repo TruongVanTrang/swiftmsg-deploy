@@ -9,7 +9,7 @@ export const make = (name, collection, fields, indexes = []) => {
   const schema = new Schema(fields, {
     timestamps: true,
     collection,
-    strict: "throw",
+    strict: true,
   });
   for (const [keys, options] of indexes) schema.index(keys, options);
   return mongoose.model(name, schema);

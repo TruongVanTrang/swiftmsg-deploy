@@ -41,10 +41,13 @@ export default function CreateGroupDialog({
       .then((rows) => {
         if (!mounted) return;
         const accepted = rows
-          .filter((r) => r.status === "accepted")
+          .filter((r) => r.status === "accepted" && r.userLowId && r.userHighId)
           .map((r) =>
-            r.userLowId._id === user._id ? r.userHighId : r.userLowId,
-          );
+            String(r.userLowId._id) === String(user._id)
+              ? r.userHighId
+              : r.userLowId,
+          )
+          .filter(Boolean);
         setFriends(accepted);
       })
       .catch((e) => {

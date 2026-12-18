@@ -24,11 +24,10 @@ router.get("/friendships", async (req, res) => {
       fail(422, "Trạng thái không hợp lệ");
     query.status = req.query.status;
   }
-  res.json(
-    await Friendship.find(query)
-      .sort({ updatedAt: -1 })
-      .populate("userLowId userHighId", "displayName avatarKey"),
-  );
+  const rows = await Friendship.find(query)
+    .sort({ updatedAt: -1 })
+    .populate("userLowId userHighId", "displayName avatarKey");
+  res.json(rows.filter((r) => r.userLowId && r.userHighId));
 });
 router.post(
   "/friendships",
