@@ -715,39 +715,7 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
                     </button>
 
                     {isExpanded ? (
-                      <>
-                        <div className="ai-result-body">{item.result}</div>
-                        {item.sourceIds?.length > 0 && (
-                          <div className="ai-sources">
-                            <span className="ai-sources-title">
-                              Nguồn tham chiếu:
-                            </span>
-                            <div className="ai-source-chips">
-                              {item.sourceIds.map((src, sIdx) => {
-                                const targetMsgId =
-                                  src.messageId ||
-                                  (src.type === "message" ? src.refId : "");
-                                return (
-                                  <button
-                                    type="button"
-                                    key={`${src.refId}-${sIdx}`}
-                                    className="ai-source-chip"
-                                    disabled={!targetMsgId}
-                                    title="Nhấn để mở nguồn trong cuộc trò chuyện"
-                                    onClick={() =>
-                                      targetMsgId &&
-                                      onJumpToMessage?.(targetMsgId)
-                                    }
-                                  >
-                                    <ExternalLink size={11} />
-                                    <span>{src.label || "Xem nguồn"}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </>
+                      <div className="ai-result-body">{item.result}</div>
                     ) : (
                       <div
                         className="zai-result-preview"

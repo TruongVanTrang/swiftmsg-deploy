@@ -13,7 +13,6 @@ import {
   RotateCw,
   CornerUpRight,
   Sparkles,
-  ExternalLink,
   PhoneCall,
   Pencil,
   X,
@@ -229,7 +228,6 @@ export default function MessageBubble({
 
   if (message.type === "ai") {
     const isCallSummary = message.aiMeta?.kind === "call_summary";
-    const sources = message.aiMeta?.sources || [];
     return (
       <div
         id={"message-" + message._id}
@@ -262,31 +260,6 @@ export default function MessageBubble({
               ? highlightVietnamese(message.content, searchQuery)
               : message.content}
           </div>
-          {sources.length > 0 && (
-            <div className="zmsg-ai-card-sources">
-              <span>Nguồn tham chiếu:</span>
-              <div className="ai-source-chips">
-                {sources.map((src, idx) => {
-                  const targetMsgId =
-                    src.messageId || (src.type === "message" ? src.refId : "");
-                  return (
-                    <button
-                      type="button"
-                      key={`${src.refId || idx}-${idx}`}
-                      className="ai-source-chip"
-                      disabled={!targetMsgId}
-                      onClick={() =>
-                        targetMsgId && onJumpToMessage?.(targetMsgId)
-                      }
-                    >
-                      <ExternalLink size={11} />
-                      <span>{src.label || "Xem nguồn"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </article>
       </div>
     );
