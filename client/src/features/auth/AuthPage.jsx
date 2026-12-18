@@ -464,6 +464,7 @@ export default function AuthPage({ onAuthenticated }) {
                 <label className="swift-field">
                   <span>Số điện thoại</span>
                   <input
+                    key={mode === "login" ? "phone-login" : "phone-register"}
                     name="phone"
                     type="tel"
                     autoComplete="tel"
@@ -593,6 +594,18 @@ export default function AuthPage({ onAuthenticated }) {
               >
                 <ArrowLeft size={15} />
                 Xác minh email khác
+              </button>
+            )}
+
+            {mode === "register" && step === "details" && google && (
+              <button
+                type="button"
+                className="ghost swift-back-btn"
+                disabled={busy}
+                onClick={() => reset("login")}
+              >
+                <ArrowLeft size={15} />
+                Quay lại đăng nhập
               </button>
             )}
           </form>
