@@ -102,11 +102,28 @@ export function createAuthRouter({
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
     const origin = req.get("origin");
-    if (
-      origin &&
-      origin !== (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-    )
-      return res.status(403).json({ message: "Origin không được phép" });
+    if (origin) {
+      const normalized = origin.replace(/\/+$/, "");
+      const selfOrigin = `${req.protocol}://${req.get("host")}`.replace(
+        /\/+$/,
+        "",
+      );
+      const allowed = new Set(
+        [
+          ...(process.env.CLIENT_ORIGIN
+            ? process.env.CLIENT_ORIGIN.split(",")
+            : []),
+          process.env.RENDER_EXTERNAL_URL || "",
+          process.env.NODE_ENV !== "production" ? "http://localhost:5173" : "",
+          selfOrigin,
+        ]
+          .map((s) => s.trim().replace(/\/+$/, ""))
+          .filter(Boolean),
+      );
+      if (!allowed.has(normalized)) {
+        return res.status(403).json({ message: "Origin không được phép" });
+      }
+    }
     if (req.method === "POST" && !req.is("application/json"))
       return res
         .status(415)

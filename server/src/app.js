@@ -70,6 +70,7 @@ export function createApp({ authRouter: customAuthRouter } = {}) {
     );
     app.get(/^(?!\/api(?:\/|$)|\/socket\.io(?:\/|$)).*/, (req, res) => {
       res.set("Cache-Control", "no-cache");
+      res.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
       res.sendFile(clientIndexHtml);
     });
   } else {
