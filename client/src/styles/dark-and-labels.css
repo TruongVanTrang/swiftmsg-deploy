@@ -1598,3 +1598,10 @@ html[data-theme="dark"] .zai-result-chevron {
 html[data-theme="dark"] .zai-result-preview {
   color: #94a3b8;
 }
+
+
+/* Khoảng đệm cuối khung tin nhắn để tin mới & trạng thái đang soạn tin không bị che sát mép */
+.zfeed {
+  padding-bottom: 24px !important;
+  scroll-padding-bottom: 24px;
+}

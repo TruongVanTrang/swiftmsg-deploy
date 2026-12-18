@@ -71,6 +71,7 @@ const DEFAULT_CHAT_LABELS = [
 export default function App() {
   const feedRef = useRef(null);
   const shouldScrollBottomRef = useRef(false);
+  const isNearBottomRef = useRef(true);
   const selectedConversation = useRef(null);
   const currentPage = useRef("chat");
   const listRequest = useRef(0);
@@ -621,20 +622,39 @@ export default function App() {
     return () => stopRing();
   }, [incomingCall]);
 
+  const activeTypingCount = active
+    ? typingByConversation[String(active._id)]?.size || 0
+    : 0;
+
   useEffect(() => {
-    if (!shouldScrollBottomRef.current || (!messages.length && !pendingMessages.length)) return;
+    const hasContent =
+      messages.length > 0 ||
+      pendingMessages.length > 0 ||
+      activeTypingCount > 0;
+    if (!hasContent) return;
+    if (!shouldScrollBottomRef.current && !isNearBottomRef.current) return;
     shouldScrollBottomRef.current = false;
     const scrollToBottom = () => {
-      if (feedRef.current) {
-        feedRef.current.scrollTop = feedRef.current.scrollHeight;
+      const el = feedRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
       }
     };
-    requestAnimationFrame(scrollToBottom);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      scrollToBottom();
+      raf2 = requestAnimationFrame(scrollToBottom);
+    });
     const timer = setTimeout(scrollToBottom, 160);
-    return () => clearTimeout(timer);
-  }, [messages, pendingMessages]);
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      clearTimeout(timer);
+    };
+  }, [messages, pendingMessages, activeTypingCount]);
 
   const scrollFeedToBottom = () => {
+    isNearBottomRef.current = true;
     if (feedRef.current) {
       feedRef.current.scrollTo({
         top: feedRef.current.scrollHeight,
@@ -647,6 +667,7 @@ export default function App() {
     const el = feedRef.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = dist < 140;
     setShowScrollBottom(dist > 220);
   };
 
