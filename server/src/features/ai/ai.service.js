@@ -11,6 +11,7 @@ import {
 import { normalizeVietnamese } from "../../shared/text.js";
 import {
   generateAiText,
+  generateAiFromAudio,
   getLlmMode,
   embedText,
   cosineSimilarity,
@@ -557,14 +558,15 @@ async function postAiMessageToConversation({
     { $inc: { nextSeq: 1 } },
     { returnDocument: "after" },
   );
+  const safeContent = String(content || "").slice(0, 9500);
   const msg = await Message.create({
     conversationId: conv._id,
     senderId: userId,
     seq: conv.nextSeq,
     clientMessageId: `ai-${kind}-${randomUUID()}`,
     type: "ai",
-    content,
-    normalizedContent: normalizeVietnamese(content),
+    content: safeContent,
+    normalizedContent: normalizeVietnamese(safeContent).slice(0, 9500),
     aiMeta: {
       kind,
       prompt: shortSnippet(prompt || "", 240),
@@ -803,6 +805,8 @@ export async function summarizeGroupCall({
   durationSeconds = 0,
   participants = [],
   transcriptLines = [],
+  audioBuffer = null,
+  audioMimeType = "audio/webm",
 }) {
   const cleanLines = (Array.isArray(transcriptLines) ? transcriptLines : [])
     .map((line) => ({
@@ -814,7 +818,9 @@ export async function summarizeGroupCall({
       time: typeof line?.time === "string" ? line.time : "",
     }))
     .filter((l) => l.text.length > 0)
-    .slice(0, 200);
+    .slice(0, 300);
+
+  const hasAudio = Buffer.isBuffer(audioBuffer) && audioBuffer.length > 1024;
 
   const mins = Math.floor(durationSeconds / 60);
   const secs = durationSeconds % 60;
@@ -823,16 +829,24 @@ export async function summarizeGroupCall({
   const participantNames = (Array.isArray(participants) ? participants : [])
     .filter((p) => typeof p === "string" && p.trim())
     .slice(0, 20);
+  const meetingTimeText = new Date().toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
   let result;
   const mode = getLlmMode();
-  if (!cleanLines.length) {
+  if (!cleanLines.length && !hasAudio) {
     result = [
-      `📞 Tóm tắt cuộc gọi nhóm (${durationText})`,
+      `📞 Biên bản tóm tắt cuộc gọi nhóm (${durationText})`,
+      `• Thời điểm: ${meetingTimeText}`,
       participantNames.length
         ? `• Thành viên tham gia: ${participantNames.join(", ")}`
         : "",
-      "• Chưa ghi nhận nội dung lời thoại/ghi chú trong cuộc gọi này. Hãy bật Micro và tính năng AI ghi chép trong lúc gọi để tự động tạo biên bản cuộc họp.",
+      "• Chưa ghi nhận được âm thanh hội thoại hoặc ghi chú trong cuộc gọi này. Hãy bật Micro và tính năng AI ghi nhận cuộc gọi để hệ thống tự động lập biên bản chi tiết.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -846,32 +860,84 @@ export async function summarizeGroupCall({
       return DECISION_CUES.some((cue) => n.includes(cue));
     });
 
+    const actionItems = cleanLines.filter((l) => {
+      const n = normalizeVietnamese(l.text);
+      return ACTION_CUES.some((cue) => n.includes(cue));
+    });
+
     const fallbackText = [
-      `📞 Biên bản tóm tắt cuộc gọi nhóm (${durationText})`,
+      `📋 BIÊN BẢN CHI TIẾT CUỘC GỌI NHÓM`,
+      `• Thời điểm: ${meetingTimeText} · Thời lượng: ${durationText}`,
       participantNames.length
-        ? `Thành viên: ${participantNames.join(", ")}`
+        ? `• Thành viên tham gia (${participantNames.length}): ${participantNames.join(", ")}`
         : "",
-      "\n1. Nội dung trao đổi chính:",
-      ...cleanLines
-        .slice(0, 8)
-        .map((l) => `• ${l.speaker}: ${shortSnippet(l.text, 150)}`),
-      decisions.length
-        ? "\n2. Quyết định / Điểm chốt:\n" +
-          decisions
-            .slice(0, 4)
-            .map((l) => `• ${l.speaker}: ${shortSnippet(l.text, 150)}`)
+      hasAudio && !cleanLines.length
+        ? "\n📝 Ghi chú ghi âm:\n• Đã ghi nhận file âm thanh cuộc gọi nhưng chưa bật Gemini API để chép lời tự động. Hãy cấu hình GEMINI_API_KEY để AI nghe và lập biên bản chi tiết từ âm thanh."
+        : "",
+      cleanLines.length
+        ? "\n📝 1. Nội dung trao đổi chi tiết:\n" +
+          cleanLines
+            .slice(0, 20)
+            .map(
+              (l) =>
+                `• ${l.time ? `[${l.time}] ` : ""}${l.speaker}: ${shortSnippet(l.text, 220)}`,
+            )
             .join("\n")
-        : "\n2. Quyết định / Điểm chốt:\n• Chưa phát hiện quyết định cụ thể nào được chốt.",
+        : "",
+      decisions.length
+        ? "\n✅ 2. Các quyết định đã thống nhất:\n" +
+          decisions
+            .slice(0, 8)
+            .map((l) => `• ${l.speaker}: ${shortSnippet(l.text, 200)}`)
+            .join("\n")
+        : "\n✅ 2. Các quyết định đã thống nhất:\n• Chưa phát hiện quyết định chốt cụ thể nào trong phần ghi chép.",
+      actionItems.length
+        ? "\n📌 3. Đầu việc cần làm tiếp theo:\n" +
+          actionItems
+            .slice(0, 8)
+            .map((l) => {
+              const due = extractDueHint(l.text);
+              return `• ${l.speaker}: ${shortSnippet(l.text, 180)}${due ? ` (Hạn: ${due})` : ""}`;
+            })
+            .join("\n")
+        : "\n📌 3. Đầu việc cần làm tiếp theo:\n• Chưa ghi nhận đầu việc phân công cụ thể.",
     ]
       .filter(Boolean)
       .join("\n");
 
-    result = await generateAiText({
+    const systemPrompt =
+      "Bạn là thư ký cuộc họp chuyên nghiệp SwiftMsg AI. Nhiệm vụ của bạn là lắng nghe toàn bộ bản ghi âm cuộc gọi (nếu có) kết hợp với phần lời thoại/ghi chú để lập BIÊN BẢN CUỘC HỌP CHI TIẾT, RÕ RÀNG, ĐẦY ĐỦ BẰNG TIẾNG VIỆT.\n" +
+      "Hãy trình bày gọn gàng theo cấu trúc sau:\n" +
+      "📋 THÔNG TIN CUỘC GỌI (Thời điểm, Thời lượng, Thành viên)\n" +
+      "🎯 1. TÓM TẮT TỔNG QUAN (2-3 câu khái quát mục tiêu và kết quả chính)\n" +
+      "📝 2. NỘI DUNG TRAO ĐỔI CHI TIẾT (Chia theo từng chủ đề/vấn đề đã bàn, ghi rõ các ý kiến, số liệu, tên người nói nếu có)\n" +
+      "✅ 3. CÁC QUYẾT ĐỊNH ĐÃ THỐNG NHẤT\n" +
+      "📌 4. DANH SÁCH ĐẦU VIỆC CẦN LÀM (Action Items: Người phụ trách - Nội dung - Thời hạn nếu có)\n" +
+      "⚠️ 5. VẤN ĐỀ CÒN MỞ / CẦN THEO DÕI THÊM (nếu có)\n" +
+      "Nguyên tắc: Trung thực tuyệt đối với nội dung thực tế trong bản ghi âm và lời thoại, không bịa đặt thông tin không xuất hiện. Nếu âm thanh ngắn hoặc ít lời thoại, vẫn tóm tắt chính xác những gì nghe được.";
+
+    const userPrompt = [
+      `Thời điểm: ${meetingTimeText}`,
+      `Thời lượng cuộc gọi: ${durationText}`,
+      `Thành viên tham gia: ${participantNames.join(", ") || "Các thành viên nhóm"}`,
+      hasAudio
+        ? "Đính kèm là file ghi âm trực tiếp toàn bộ cuộc gọi nhóm. Hãy nghe kỹ toàn bộ âm thanh tiếng Việt, ghi nhận đầy đủ các ý đã trao đổi và lập biên bản chi tiết."
+        : "",
+      transcriptText
+        ? `\n=== LỜI THOẠI & GHI CHÚ ĐÃ GHI NHẬN ===\n${transcriptText}`
+        : "\n(Không có ghi chú văn bản đi kèm — hãy dựa trực tiếp vào file ghi âm đính kèm.)",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    result = await generateAiFromAudio({
       kind: "call_summary",
-      systemPrompt:
-        "Bạn là trợ lý thư ký cuộc họp SwiftMsg AI. Hãy tóm tắt nội dung cuộc gọi nhóm bằng tiếng Việt rõ ràng theo 3 mục ngắn gọn: 1) Tóm tắt nội dung chính, 2) Các quyết định đã thống nhất, 3) Việc cần làm tiếp theo (kèm người phụ trách nếu có). Chỉ bám sát dữ liệu lời thoại được cung cấp.",
-      userPrompt: `Thời lượng cuộc gọi: ${durationText}\nThành viên tham gia: ${participantNames.join(", ") || "Các thành viên nhóm"}\n\nNội dung lời thoại / ghi chú:\n${transcriptText}`,
+      systemPrompt,
+      userPrompt,
+      audioBuffer: hasAudio ? audioBuffer : null,
+      audioMimeType,
       fallbackText,
+      maxOutputTokens: 2048,
     });
   }
 
@@ -879,7 +945,7 @@ export async function summarizeGroupCall({
     groupId,
     requesterId: userId,
     kind: "call_summary",
-    prompt: `Tóm tắt cuộc gọi nhóm (${durationText}, ${cleanLines.length} đoạn thoại)`,
+    prompt: `Biên bản chi tiết cuộc gọi nhóm (${durationText}, ${cleanLines.length} đoạn thoại${hasAudio ? " + ghi âm AI" : ""})`,
     status: "completed",
     sourceIds: [],
     result,
@@ -891,12 +957,12 @@ export async function summarizeGroupCall({
     userId,
     content: result,
     kind: "call_summary",
-    prompt: `Biên bản cuộc gọi nhóm · ${durationText}`,
+    prompt: `Biên bản chi tiết cuộc gọi · ${durationText}`,
     mode,
     sources: [],
   });
 
-  return { request: reqDoc, message: aiMessage, mode };
+  return { request: reqDoc, message: aiMessage, mode, usedAudio: hasAudio };
 }
 
 const ACTION_CUES = [

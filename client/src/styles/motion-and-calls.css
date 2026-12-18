@@ -1016,6 +1016,98 @@ button:active:not(:disabled) {
   font-size: 12.5px;
   text-align: center;
 }
+.zcall-audio-unlock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 18px;
+  background: rgba(245, 158, 11, 0.22);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fef3c7;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.zcall-audio-unlock-bar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.zcall-conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+}
+.zcall-conn-badge.is-connected {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+.zcall-conn-badge.is-failed {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+.zcall-ai-rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.zcall-ai-rec-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  display: inline-block;
+  animation: smRecPulse 1.2s infinite;
+}
+.zcall-caption-toggle {
+  width: 100%;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #9ec4b2;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.zcall-caption-toggle.is-on {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(0, 172, 71, 0.16);
+  color: #a7f3d0;
+}
+.zcall-auto-summary-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #b7d7c8;
+  cursor: pointer;
+}
+.zcall-auto-summary-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #00ac47;
+  flex-shrink: 0;
+}
 
 .zcall-grid {
   flex: 1;

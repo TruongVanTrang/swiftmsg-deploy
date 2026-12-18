@@ -1576,16 +1576,14 @@ export default function App() {
           initialCamOn={activeCall.camOn}
           initialNoiseSuppression={activeCall.noiseSuppression}
           onEnded={() => setActiveCall(null)}
-          onSummaryPosted={async () => {
-            setNotice("AI đã tóm tắt và gửi biên bản cuộc gọi vào nhóm");
-            if (
-              active &&
-              String(active._id) === String(activeCall.conversation._id)
-            ) {
+          onSummaryPosted={async (_res, targetConvId) => {
+            setNotice("AI đã tóm tắt chi tiết và gửi biên bản cuộc gọi vào nhóm");
+            const cid = targetConvId || activeCall?.conversation?._id;
+            if (cid && String(selectedConversation.current) === String(cid)) {
               shouldScrollBottomRef.current = true;
-              await history(active._id);
-              await refresh();
+              await history(cid);
             }
+            await refresh();
           }}
         />
       )}

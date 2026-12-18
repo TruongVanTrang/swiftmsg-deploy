@@ -458,8 +458,52 @@ try {
   assert.equal(callSummary.request.kind, "call_summary");
   assert.ok(callSummary.message.content.length > 10);
 
+  // Kiểm tra API cấp ICE/TURN servers cho cuộc gọi production
+  process.env.TURN_URLS = "turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443?transport=tcp";
+  process.env.TURN_USERNAME = "test-user";
+  process.env.TURN_CREDENTIAL = "test-pass";
+  const iceData = await request("GET", "/calls/ice-servers", null, a.accessToken, 200);
+  assert.equal(iceData.hasTurn, true);
+  assert.ok(Array.isArray(iceData.iceServers) && iceData.iceServers.length >= 4);
+  delete process.env.TURN_URLS;
+  delete process.env.TURN_USERNAME;
+  delete process.env.TURN_CREDENTIAL;
+
+  // Kiểm tra upload bản ghi âm cuộc gọi (multipart/form-data) để AI phân tích & tóm tắt gửi vào nhóm
+  const audioForm = new FormData();
+  audioForm.append(
+    "audio",
+    new Blob([Buffer.alloc(2048, 0x1a)], { type: "audio/webm" }),
+    "call-recording.webm",
+  );
+  audioForm.append("durationSeconds", "95");
+  audioForm.append("participants", JSON.stringify(["Zalo User 1", "Zalo User 2"]));
+  audioForm.append(
+    "transcriptLines",
+    JSON.stringify([
+      {
+        speaker: "Zalo User 1",
+        text: "Nhóm thống nhất sẽ hoàn thành phần kiểm thử WebRTC trước Thứ 6.",
+        time: "21:00",
+      },
+    ]),
+  );
+  const audioSummaryRes = await fetch(
+    base + `/groups/${aiGroup._id}/ai/call-summary`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${a.accessToken}` },
+      body: audioForm,
+    },
+  );
+  const audioSummary = await audioSummaryRes.json();
+  assert.equal(audioSummaryRes.status, 201, JSON.stringify(audioSummary));
+  assert.equal(audioSummary.usedAudio, true);
+  assert.equal(audioSummary.message.type, "ai");
+  assert.ok(audioSummary.message.content.length > 20);
+
   console.log(
-    "PASS Zalo UX Features: reactions, mentions, pin/mute, links, presence, typing, read receipts, AI status, PDF, deputy/kick/delegation, inline AI chat, WebRTC call signaling & AI call summary.",
+    "PASS Zalo UX Features: reactions, mentions, pin/mute, links, presence, typing, read receipts, AI status, PDF, deputy/kick/delegation, inline AI chat, WebRTC ICE/TURN signaling & multimodal AI call summary.",
   );
 } finally {
   for (const s of sockets) s.close();

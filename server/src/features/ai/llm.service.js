@@ -130,14 +130,26 @@ export async function embedText(
   return [];
 }
 
-async function callGemini({ systemPrompt, userPrompt, env = process.env }) {
+async function callGemini({
+  systemPrompt,
+  userPrompt,
+  parts = null,
+  maxOutputTokens = 768,
+  env = process.env,
+}) {
   const candidates = [
     ...new Set([
-      env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      env.GEMINI_MODEL || "gemini-2.5-flash",
+      "gemini-2.5-flash",
       "gemini-3.5-flash-lite",
       "gemini-3-flash-preview",
+      "gemini-2.0-flash",
     ]),
   ];
+  const userParts = Array.isArray(parts) && parts.length
+    ? parts
+    : [{ text: userPrompt }];
+
   let lastError = null;
   for (const model of candidates) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
@@ -146,8 +158,8 @@ async function callGemini({ systemPrompt, userPrompt, env = process.env }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 512 },
+        contents: [{ role: "user", parts: userParts }],
+        generationConfig: { temperature: 0.2, maxOutputTokens },
       }),
     });
     if (res.ok) {
@@ -164,12 +176,17 @@ async function callGemini({ systemPrompt, userPrompt, env = process.env }) {
       `Gemini API lỗi (${res.status}): ${errText.slice(0, 200)}`,
     );
     // Nếu model cũ trả về 404 NOT_FOUND thì thử model kế tiếp
-    if (res.status !== 404) throw lastError;
+    if (res.status !== 404 && res.status !== 400) throw lastError;
   }
   throw lastError || new Error("Không tìm thấy model Gemini khả dụng");
 }
 
-async function callOpenAI({ systemPrompt, userPrompt, env = process.env }) {
+async function callOpenAI({
+  systemPrompt,
+  userPrompt,
+  maxOutputTokens = 768,
+  env = process.env,
+}) {
   const baseUrl = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
     /\/+$/,
     "",
@@ -184,6 +201,7 @@ async function callOpenAI({ systemPrompt, userPrompt, env = process.env }) {
     body: JSON.stringify({
       model,
       temperature: 0.2,
+      max_tokens: maxOutputTokens,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -205,6 +223,7 @@ export async function generateAiText({
   systemPrompt,
   userPrompt,
   fallbackText,
+  maxOutputTokens = 768,
   env = process.env,
 }) {
   if (customProvider) {
@@ -213,7 +232,7 @@ export async function generateAiText({
   const mode = getLlmMode(env);
   if (mode === "gemini") {
     try {
-      return await callGemini({ systemPrompt, userPrompt, env });
+      return await callGemini({ systemPrompt, userPrompt, maxOutputTokens, env });
     } catch (err) {
       console.error("[AI] Lỗi Gemini, dùng fallback nội bộ:", err.message);
       return fallbackText;
@@ -221,11 +240,83 @@ export async function generateAiText({
   }
   if (mode === "openai") {
     try {
-      return await callOpenAI({ systemPrompt, userPrompt, env });
+      return await callOpenAI({ systemPrompt, userPrompt, maxOutputTokens, env });
     } catch (err) {
       console.error("[AI] Lỗi OpenAI, dùng fallback nội bộ:", err.message);
       return fallbackText;
     }
   }
   return fallbackText;
+}
+
+function normalizeAudioMime(mime = "") {
+  const base = String(mime || "").split(";")[0].trim().toLowerCase();
+  if (
+    [
+      "audio/webm",
+      "audio/ogg",
+      "audio/mp4",
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/wav",
+      "audio/aac",
+      "audio/flac",
+    ].includes(base)
+  ) {
+    return base;
+  }
+  return "audio/webm";
+}
+
+export async function generateAiFromAudio({
+  kind = "call_summary",
+  systemPrompt,
+  userPrompt,
+  audioBuffer,
+  audioMimeType = "audio/webm",
+  fallbackText,
+  maxOutputTokens = 2048,
+  env = process.env,
+}) {
+  const hasAudio = Buffer.isBuffer(audioBuffer) && audioBuffer.length > 0;
+  if (customProvider) {
+    return customProvider({
+      kind,
+      systemPrompt,
+      userPrompt,
+      hasAudio,
+      fallbackText,
+    });
+  }
+  const mode = getLlmMode(env);
+  if (mode === "gemini" && hasAudio) {
+    try {
+      const cleanMime = normalizeAudioMime(audioMimeType);
+      return await callGemini({
+        systemPrompt,
+        userPrompt,
+        maxOutputTokens,
+        parts: [
+          {
+            inlineData: {
+              mimeType: cleanMime,
+              data: audioBuffer.toString("base64"),
+            },
+          },
+          { text: userPrompt },
+        ],
+        env,
+      });
+    } catch (err) {
+      console.error("[AI] Lỗi phân tích âm thanh Gemini, chuyển fallback:", err.message);
+    }
+  }
+  return generateAiText({
+    kind,
+    systemPrompt,
+    userPrompt,
+    fallbackText,
+    maxOutputTokens,
+    env,
+  });
 }

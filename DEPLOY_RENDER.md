@@ -37,6 +37,7 @@ Mô hình gộp **1 Web Service duy nhất trên Render** (Express phục vụ c
 | `GEMINI_MODEL` | Tùy chọn | `gemini-3.5-flash-lite` |
 | `GOOGLE_CLIENT_ID` & `VITE_GOOGLE_CLIENT_ID` | Tùy chọn | Google OAuth Client ID *(nhớ thêm domain `https://<ten-app>.onrender.com` vào **Authorized JavaScript origins** trên Google Cloud Console)* |
 | `STORAGE_DRIVER` | Tùy chọn | Mặc định `local` (nhanh nhất để demo). Nếu muốn tệp/ảnh **bền vững không mất khi server restart**, đổi thành `r2` và thêm `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`. |
+| `METERED_TURN_URL` *(hoặc `TURN_URLS` + `TURN_USERNAME` + `TURN_CREDENTIAL`)* | **Bắt buộc cho Call qua 4G/Wi-Fi khác mạng** | Đăng ký miễn phí tại https://www.metered.ca/tools/openrelay/ rồi dán URL API dạng `https://<app>.metered.live/api/v1/turn/credentials?apiKey=...` để WebRTC gọi video/âm thanh/chia sẻ màn hình xuyên NAT/Firewall. |
 
 5. Nhấn **Apply / Create Web Service** và đợi khoảng 2–4 phút build xong.
 
