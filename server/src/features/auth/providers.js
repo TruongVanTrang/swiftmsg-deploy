@@ -1,6 +1,33 @@
 import nodemailer from "nodemailer";
 import { OAuth2Client } from "google-auth-library";
 import { fail } from "./validation.js";
+async function sendViaWebhook({ url, secret, to, subject, text }) {
+  const res = await fetch(url, {
+    method: "POST",
+    redirect: "follow",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to, subject, text, secret: secret || "" }),
+  });
+  const body = await res.text().catch(() => "");
+  if (!res.ok) {
+    throw new Error(`Mail Webhook ${res.status}: ${body.slice(0, 200)}`);
+  }
+  if (body.trim().startsWith("<")) {
+    throw new Error(
+      "Mail Webhook trả về HTML (hãy kiểm tra Google Apps Script đã chọn Who has access = Anyone chưa)",
+    );
+  }
+  try {
+    const parsed = JSON.parse(body);
+    if (parsed && parsed.ok === false) {
+      throw new Error(parsed.error || "Mail Webhook trả về ok=false");
+    }
+  } catch (err) {
+    if (err instanceof SyntaxError) return;
+    throw err;
+  }
+}
+
 async function sendViaBrevo({ apiKey, fromEmail, to, subject, text }) {
   const match = fromEmail.match(/^(.*?)<([^>]+)>$/);
   const sender = match
@@ -51,6 +78,8 @@ async function sendViaResend({ apiKey, fromEmail, to, subject, text }) {
 
 export async function sendOtpEmail({ to, code, purpose = "register" }) {
   const {
+    MAIL_WEBHOOK_URL,
+    MAIL_WEBHOOK_SECRET,
     BREVO_API_KEY,
     RESEND_API_KEY,
     SMTP_HOST,
@@ -68,6 +97,23 @@ export async function sendOtpEmail({ to, code, purpose = "register" }) {
   const text = isReset
     ? `Mã xác minh đặt lại mật khẩu SwiftMsg của bạn là ${code}. Mã có hiệu lực 5 phút. Không chia sẻ mã này với bất kỳ ai. Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.`
     : `Mã xác minh SwiftMsg của bạn là ${code}. Mã có hiệu lực 5 phút. Không chia sẻ mã này với người khác. Nếu không yêu cầu đăng ký, hãy bỏ qua email này.`;
+
+  // Ưu tiên Google Apps Script / HTTP Mail Webhook (cổng 443 HTTPS — miễn phí, không bị Render chặn)
+  if (MAIL_WEBHOOK_URL) {
+    try {
+      await sendViaWebhook({
+        url: MAIL_WEBHOOK_URL,
+        secret: MAIL_WEBHOOK_SECRET,
+        to,
+        subject,
+        text,
+      });
+      return;
+    } catch (err) {
+      console.error("[MailWebhook] Lỗi gửi email OTP:", err?.message || err);
+      fail(503, "Không gửi được email. Vui lòng thử lại sau.");
+    }
+  }
 
   // Ưu tiên HTTP Email API (cổng 443 HTTPS — không bị chặn trên Render Free)
   if (BREVO_API_KEY) {

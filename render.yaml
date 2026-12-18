@@ -22,6 +22,10 @@ services:
         value: gemini-3.5-flash-lite
       - key: STORAGE_DRIVER
         value: local
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_WEBHOOK_SECRET
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: SMTP_HOST
