@@ -15,6 +15,10 @@ import {
   Sparkles,
   ExternalLink,
   PhoneCall,
+  Pencil,
+  X,
+  BarChart3,
+  Lock,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { ProtectedImage } from "../../shared/ProtectedImage";
@@ -193,13 +197,21 @@ export default function MessageBubble({
   onPin,
   onForward,
   onDownload,
+  onEdit,
   onRecall,
   onReact,
   onRetry,
   onOpenImage,
   onJumpToMessage,
+  onVotePoll,
+  onClosePoll,
+  canManagePolls,
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [votingPoll, setVotingPoll] = useState(false);
 
   if (message.type === "system") {
     return (
@@ -388,6 +400,19 @@ export default function MessageBubble({
                   <Download size={14} />
                 </button>
               )}
+              {isMine && message.type === "text" && onEdit && (
+                <button
+                  type="button"
+                  title="Chỉnh sửa tin nhắn (trong 15 phút)"
+                  aria-label="Chỉnh sửa"
+                  onClick={() => {
+                    setEditDraft(message.content || "");
+                    setEditing(true);
+                  }}
+                >
+                  <Pencil size={14} />
+                </button>
+              )}
               {isMine && (
                 <button
                   type="button"
@@ -442,13 +467,74 @@ export default function MessageBubble({
               </button>
             )}
 
-            {(isRecalled || message.type !== "attachment") && (
-              <p className="zmsg-text">
-                {isRecalled
-                  ? "Tin nhắn đã được thu hồi"
-                  : renderFormattedText(message.content, searchQuery, mentionNames)}
-              </p>
-            )}
+            {(isRecalled ||
+              (message.type !== "attachment" && message.type !== "poll")) &&
+              (editing && !isRecalled ? (
+                <form
+                  className="zmsg-edit-box"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const trimmed = editDraft.trim();
+                    if (!trimmed || savingEdit) return;
+                    if (trimmed === message.content) {
+                      setEditing(false);
+                      return;
+                    }
+                    setSavingEdit(true);
+                    try {
+                      await onEdit(message, trimmed);
+                      setEditing(false);
+                    } finally {
+                      setSavingEdit(false);
+                    }
+                  }}
+                >
+                  <textarea
+                    value={editDraft}
+                    onChange={(e) => setEditDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setEditing(false);
+                      } else if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    rows={2}
+                    maxLength={10000}
+                    autoFocus
+                    disabled={savingEdit}
+                  />
+                  <div className="zmsg-edit-actions">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(false)}
+                      disabled={savingEdit}
+                    >
+                      <X size={13} />
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      className="is-save"
+                      disabled={savingEdit || !editDraft.trim()}
+                    >
+                      <Check size={13} />
+                      {savingEdit ? "Đang lưu…" : "Lưu"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="zmsg-text">
+                  {isRecalled
+                    ? "Tin nhắn đã được thu hồi"
+                    : renderFormattedText(
+                        message.content,
+                        searchQuery,
+                        mentionNames,
+                      )}
+                </p>
+              ))}
 
             {!isRecalled && message.type === "attachment" && (
               <MessageAttachments
@@ -458,11 +544,130 @@ export default function MessageBubble({
               />
             )}
 
+            {!isRecalled &&
+              message.type === "poll" &&
+              message.pollId &&
+              typeof message.pollId === "object" && (() => {
+                const poll = message.pollId;
+                const isClosed = Boolean(poll.closedAt);
+                const totalVotes = (poll.options || []).reduce(
+                  (sum, opt) => sum + (opt.count || 0),
+                  0,
+                );
+                const canClose =
+                  !isClosed &&
+                  (String(poll.creatorId) === String(currentUserId) ||
+                    canManagePolls);
+
+                const handleToggleOption = async (optId) => {
+                  if (isClosed || votingPoll || !onVotePoll) return;
+                  const currentVoted = (poll.options || [])
+                    .filter((o) => o.voted)
+                    .map((o) => o.id);
+                  let nextIds;
+                  if (poll.allowMultiple) {
+                    nextIds = currentVoted.includes(optId)
+                      ? currentVoted.filter((id) => id !== optId)
+                      : [...currentVoted, optId];
+                  } else {
+                    nextIds = currentVoted.includes(optId) ? [] : [optId];
+                  }
+                  setVotingPoll(true);
+                  try {
+                    await onVotePoll(poll._id, nextIds, message._id);
+                  } finally {
+                    setVotingPoll(false);
+                  }
+                };
+
+                return (
+                  <div className="zpoll-card">
+                    <div className="zpoll-header">
+                      <span className="zpoll-badge">
+                        <BarChart3 size={12} />
+                        Bình chọn
+                      </span>
+                      {poll.allowMultiple && (
+                        <span className="zpoll-meta-pill">Chọn nhiều</span>
+                      )}
+                      {poll.anonymous && (
+                        <span className="zpoll-meta-pill">Ẩn danh</span>
+                      )}
+                      {isClosed && (
+                        <span className="zpoll-meta-pill is-closed">
+                          <Lock size={10} />
+                          Đã đóng
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="zpoll-question">{poll.question}</h4>
+                    <div className="zpoll-options">
+                      {(poll.options || []).map((opt) => {
+                        const pct =
+                          totalVotes > 0
+                            ? Math.round(((opt.count || 0) / totalVotes) * 100)
+                            : 0;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`zpoll-option ${opt.voted ? "is-voted" : ""}`}
+                            disabled={isClosed || votingPoll}
+                            onClick={() => handleToggleOption(opt.id)}
+                          >
+                            <span
+                              className="zpoll-bar"
+                              style={{ width: `${pct}%` }}
+                              aria-hidden="true"
+                            />
+                            <span className="zpoll-option-content">
+                              <span className="zpoll-option-check">
+                                {opt.voted && <Check size={12} />}
+                              </span>
+                              <span className="zpoll-option-text">
+                                {opt.text}
+                              </span>
+                              <span className="zpoll-option-stat">
+                                {opt.count || 0}
+                                {totalVotes > 0 ? ` (${pct}%)` : ""}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="zpoll-footer">
+                      <span>{poll.totalVoters || 0} người đã bình chọn</span>
+                      {canClose && onClosePoll && (
+                        <button
+                          type="button"
+                          className="zpoll-close-btn"
+                          disabled={votingPoll}
+                          onClick={async () => {
+                            setVotingPoll(true);
+                            try {
+                              await onClosePoll(poll._id, message._id);
+                            } finally {
+                              setVotingPoll(false);
+                            }
+                          }}
+                        >
+                          Đóng bình chọn
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
             <div className="zmsg-footer-meta">
               {isPinned && !isRecalled && (
                 <span className="zmsg-pin-tag" title="Tin nhắn đã ghim">
                   <Pin size={10} />
                 </span>
+              )}
+              {message.editedAt && !isRecalled && (
+                <span className="zmsg-edited-btn">Đã chỉnh sửa</span>
               )}
               <time className="zmsg-time">
                 {new Date(message.createdAt).toLocaleTimeString("vi-VN", {

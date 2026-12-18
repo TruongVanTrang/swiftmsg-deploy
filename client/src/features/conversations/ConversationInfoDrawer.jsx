@@ -25,6 +25,7 @@ import {
   Download,
   Camera,
   Check,
+  Tag,
 } from "lucide-react";
 import { ProtectedImage } from "../../shared/ProtectedImage";
 import {
@@ -72,6 +73,8 @@ export default function ConversationInfoDrawer({
   onClose,
   onTogglePin,
   onToggleMute,
+  chatLabels = [],
+  onToggleLabel,
   onOpenAiPanel,
   onSendFriendRequest,
   onFindPeople,
@@ -269,6 +272,35 @@ export default function ConversationInfoDrawer({
             )}
           </div>
         </div>
+
+        {/* Thẻ phân loại hội thoại (Chat Labels) */}
+        {chatLabels.length > 0 && onToggleLabel && (
+          <AccordionSection
+            title="Thẻ phân loại"
+            count={(active.labelIds || []).length}
+            icon={Tag}
+            defaultOpen={true}
+          >
+            <div className="zinfo-label-grid">
+              {chatLabels.map((lbl) => {
+                const selected = (active.labelIds || []).includes(lbl.id);
+                return (
+                  <button
+                    key={lbl.id}
+                    type="button"
+                    className={`zinfo-label-toggle ${selected ? "is-selected" : ""}`}
+                    style={{ "--zlabel-color": lbl.color }}
+                    onClick={() => onToggleLabel(active, lbl.id)}
+                  >
+                    <span className="zlabel-dot" />
+                    <span>{lbl.name}</span>
+                    {selected && <Check size={13} />}
+                  </button>
+                );
+              })}
+            </div>
+          </AccordionSection>
+        )}
 
         {/* Thành viên nhóm & Đề xuất chờ duyệt */}
         {isGroup && (

@@ -10,6 +10,7 @@ import {
   FileText,
   Reply,
   LoaderCircle,
+  BarChart3,
 } from "lucide-react";
 import { ProtectedImage } from "../../shared/ProtectedImage";
 import {
@@ -69,6 +70,7 @@ export default function Composer({
   onSendLike,
   onSendFile,
   onAskAi,
+  onOpenPoll,
   onTypingChange,
 }) {
   const textareaRef = useRef(null);
@@ -490,6 +492,18 @@ export default function Composer({
           onChange={handleFilePick}
           disabled={busy || aiThinking}
         />
+        {isGroup && !effectiveAiMode && onOpenPoll && (
+          <button
+            type="button"
+            className="icon-button"
+            title="Tạo bình chọn nhóm"
+            aria-label="Tạo bình chọn nhóm"
+            disabled={busy || aiThinking}
+            onClick={onOpenPoll}
+          >
+            <BarChart3 size={20} />
+          </button>
+        )}
         {canUseAi && (
           <button
             type="button"

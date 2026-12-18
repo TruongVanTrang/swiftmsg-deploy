@@ -19,18 +19,32 @@ export function normalizeSearch(value) {
 export function conversationFilters(query) {
   const folder = query.folder ?? "all",
     unread = query.unreadOnly ?? "false",
-    q = query.q ?? "";
+    q = query.q ?? "",
+    labelId = query.labelId ?? "";
   if (!["all", "main", "strangers"].includes(folder))
     fail(422, "Mục hội thoại không hợp lệ");
   if (!["true", "false"].includes(unread))
     fail(422, "Bộ lọc chưa đọc không hợp lệ");
   if (typeof q !== "string" || q.length > 100)
     fail(422, "Từ khóa tìm kiếm tối đa 100 ký tự");
-  return { folder, unreadOnly: unread === "true", q: normalizeSearch(q) };
+  if (typeof labelId !== "string" || labelId.length > 32)
+    fail(422, "Mã nhãn lọc không hợp lệ");
+  return {
+    folder,
+    unreadOnly: unread === "true",
+    q: normalizeSearch(q),
+    labelId: labelId.trim(),
+  };
 }
 export async function conversationList(
   userId,
-  { folder = "all", unreadOnly = false, q = "", conversationId } = {},
+  {
+    folder = "all",
+    unreadOnly = false,
+    q = "",
+    labelId = "",
+    conversationId,
+  } = {},
 ) {
   const own = await Member.find({
     userId,
@@ -117,6 +131,7 @@ export async function conversationList(
         lastSenderName,
         pinnedAt: ownMember.pinnedAt || null,
         muted: Boolean(ownMember.muted),
+        labelIds: ownMember.labelIds || [],
       };
     })
     .filter(
@@ -124,6 +139,7 @@ export async function conversationList(
         (folder === "all" ||
           (folder === "strangers" ? c.stranger : !c.stranger)) &&
         (!unreadOnly || c.unreadCount > 0) &&
+        (!labelId || (c.labelIds || []).includes(labelId)) &&
         (!q || normalizeSearch(c.name || "").includes(q)),
     )
     .sort((a, b) => {

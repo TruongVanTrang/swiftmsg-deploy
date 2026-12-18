@@ -25,12 +25,15 @@ import {
   Video,
   PhoneIncoming,
   PhoneOff,
+  Moon,
+  Sun,
 } from "lucide-react";
 import ConversationList from "../features/conversations/ConversationList";
 import ConversationInfoDrawer from "../features/conversations/ConversationInfoDrawer";
 import AuthPage from "../features/auth/AuthPage";
 import FriendsDialog from "../features/friends/FriendsDialog";
 import CreateGroupDialog from "../features/groups/CreateGroupDialog";
+import CreatePollDialog from "../features/polls/CreatePollDialog";
 import MessageSearchDialog from "../features/messages/MessageSearchDialog";
 import MessageBubble from "../features/messages/MessageBubble";
 import Composer from "../features/messages/Composer";
@@ -56,6 +59,13 @@ import {
   getAvatarTone,
   getInitials,
 } from "../shared/mediaUtils";
+
+const DEFAULT_CHAT_LABELS = [
+  { id: "do-an", name: "Đồ án", color: "#0f9d58" },
+  { id: "cong-viec", name: "Công việc", color: "#0284c7" },
+  { id: "ban-be", name: "Bạn bè", color: "#d97706" },
+  { id: "quan-trong", name: "Quan trọng", color: "#dc2626" },
+];
 
 export default function App() {
   const feedRef = useRef(null);
@@ -98,7 +108,67 @@ export default function App() {
 
   const [strangersTab, setStrangersTab] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [activeLabelId, setActiveLabelId] = useState("");
   const [query, setQuery] = useState("");
+  const [localTheme, setLocalTheme] = useState(
+    () => localStorage.getItem("swiftmsg_theme") || "",
+  );
+
+  const chatLabels = user?.settings?.chatLabels?.length
+    ? user.settings.chatLabels
+    : DEFAULT_CHAT_LABELS;
+
+  const themeMode = localTheme || user?.settings?.theme || "light";
+
+  useEffect(() => {
+    const resolved =
+      themeMode === "system"
+        ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : themeMode;
+    document.documentElement.dataset.theme = resolved;
+    localStorage.setItem("swiftmsg_theme", themeMode);
+  }, [themeMode]);
+
+  const handleToggleTheme = async () => {
+    const next = themeMode === "dark" ? "light" : "dark";
+    setLocalTheme(next);
+    if (user) {
+      try {
+        const updated = await api.patch("/users/me", { theme: next });
+        setUser(updated);
+      } catch {
+        // Vẫn giữ theme cục bộ nếu lưu lỗi tạm thời
+      }
+    }
+  };
+
+  const handleToggleConvLabel = async (conv, labelId) => {
+    if (!conv?._id) return;
+    const current = conv.labelIds || [];
+    const nextIds = current.includes(labelId)
+      ? current.filter((id) => id !== labelId)
+      : [...current, labelId];
+    try {
+      const res = await api.patch(`/conversations/${conv._id}/preferences`, {
+        labelIds: nextIds,
+      });
+      const updatedIds = res.labelIds || nextIds;
+      setItems((prev) =>
+        prev.map((item) =>
+          item._id === conv._id ? { ...item, labelIds: updatedIds } : item,
+        ),
+      );
+      setActive((prev) =>
+        prev && prev._id === conv._id
+          ? { ...prev, labelIds: updatedIds }
+          : prev,
+      );
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const [text, setText] = useState("");
   const [reply, setReply] = useState(null);
@@ -119,6 +189,8 @@ export default function App() {
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [incomingFriendCount, setIncomingFriendCount] = useState(0);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [pollDialogOpen, setPollDialogOpen] = useState(false);
+  const [creatingPoll, setCreatingPoll] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState(null);
   const [highlightedId, setHighlightedId] = useState(null);
@@ -1353,6 +1425,31 @@ export default function App() {
         </div>
       )}
 
+      {/* Modal tạo bình chọn nhóm */}
+      <CreatePollDialog
+        open={pollDialogOpen}
+        groupName={active?.name}
+        busy={creatingPoll}
+        onClose={() => setPollDialogOpen(false)}
+        onCreate={async (payload) => {
+          if (!active) return;
+          setCreatingPoll(true);
+          try {
+            await api.post(`/conversations/${active._id}/polls`, {
+              ...payload,
+              clientMessageId: crypto.randomUUID(),
+            });
+            setPollDialogOpen(false);
+            shouldScrollBottomRef.current = true;
+            setNotice("Đã tạo bình chọn nhóm");
+            await history(active._id);
+            await refresh();
+          } finally {
+            setCreatingPoll(false);
+          }
+        }}
+      />
+
       {/* Modal kiểm tra quyền Micro/Camera TRƯỚC KHI bắt đầu cuộc gọi */}
       {callPreflight && (
         <CallPermissionModal
@@ -1606,6 +1703,18 @@ export default function App() {
         <div className="rail-bottom">
           <button
             type="button"
+            title={
+              themeMode === "dark"
+                ? "Chuyển sang giao diện Sáng"
+                : "Chuyển sang giao diện Tối (Dark Mode)"
+            }
+            aria-label="Đổi chế độ Sáng / Tối"
+            onClick={handleToggleTheme}
+          >
+            {themeMode === "dark" ? <Sun size={22} /> : <Moon size={22} />}
+          </button>
+          <button
+            type="button"
             className={page === "profile" ? "rail-active" : ""}
             title="Hồ sơ và cài đặt"
             aria-label="Hồ sơ và cài đặt"
@@ -1674,6 +1783,9 @@ export default function App() {
             onQueryChange={setQuery}
             unreadOnly={unreadOnly}
             onUnreadChange={setUnreadOnly}
+            chatLabels={chatLabels}
+            activeLabelId={activeLabelId}
+            onLabelChange={setActiveLabelId}
             loading={listLoading}
             error={listError}
             onRetry={() => attempt(refresh)}
@@ -2325,6 +2437,31 @@ export default function App() {
                             statusLabel={statusLabel}
                             seenUsers={seenUsers}
                             onReply={(msg) => setReply(msg)}
+                            onEdit={async (msg, nextContent) => {
+                              try {
+                                const updated = await api.patch(
+                                  `/messages/${msg._id}`,
+                                  { content: nextContent },
+                                );
+                                setMessages((prev) =>
+                                  prev.map((item) =>
+                                    item._id === msg._id
+                                      ? {
+                                          ...item,
+                                          content: updated.content,
+                                          editedAt: updated.editedAt,
+                                          editHistory: updated.editHistory,
+                                        }
+                                      : item,
+                                  ),
+                                );
+                                setNotice("Đã chỉnh sửa tin nhắn");
+                                await refresh();
+                              } catch (err) {
+                                setError(err.message);
+                                throw err;
+                              }
+                            }}
                             onPin={(msg) =>
                               attempt(async () => {
                                 await api.put(`/messages/${msg._id}/pin`);
@@ -2354,6 +2491,41 @@ export default function App() {
                             onJumpToMessage={(id) =>
                               attempt(() => goToMessage(id))
                             }
+                            canManagePolls={Boolean(isOwner || isDeputy)}
+                            onVotePoll={async (pollId, optionIds, messageId) => {
+                              try {
+                                const updatedPoll = await api.post(
+                                  `/polls/${pollId}/votes`,
+                                  { optionIds },
+                                );
+                                setMessages((prev) =>
+                                  prev.map((item) =>
+                                    item._id === messageId
+                                      ? { ...item, pollId: updatedPoll }
+                                      : item,
+                                  ),
+                                );
+                              } catch (err) {
+                                setError(err.message);
+                              }
+                            }}
+                            onClosePoll={async (pollId, messageId) => {
+                              try {
+                                const closedPoll = await api.patch(
+                                  `/polls/${pollId}/close`,
+                                );
+                                setMessages((prev) =>
+                                  prev.map((item) =>
+                                    item._id === messageId
+                                      ? { ...item, pollId: closedPoll }
+                                      : item,
+                                  ),
+                                );
+                                setNotice("Đã đóng bình chọn");
+                              } catch (err) {
+                                setError(err.message);
+                              }
+                            }}
                           />
                         </div>
                       );
@@ -2409,6 +2581,7 @@ export default function App() {
                   onSendLike={sendQuickLike}
                   onSendFile={uploadAttachment}
                   onAskAi={askGroupAiInline}
+                  onOpenPoll={() => setPollDialogOpen(true)}
                   onTypingChange={(typing) => {
                     if (!active?._id) return;
                     socket.emit(typing ? "typing.start" : "typing.stop", {
@@ -2456,6 +2629,8 @@ export default function App() {
               onClose={() => setInfoOpen(false)}
               onTogglePin={() => handleTogglePinConv(active)}
               onToggleMute={() => handleToggleMuteConv(active)}
+              chatLabels={chatLabels}
+              onToggleLabel={handleToggleConvLabel}
               onOpenAiPanel={() => {
                 setAiPanelOpen(true);
                 setInfoOpen(false);

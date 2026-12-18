@@ -4,6 +4,7 @@ import './index.css'
 import './styles/zalo.css'
 import './styles/motion-and-calls.css'
 import './styles/ui-polish.css'
+import './styles/dark-and-labels.css'
 import App from './app/App.jsx'
 
 createRoot(document.getElementById('root')).render(
