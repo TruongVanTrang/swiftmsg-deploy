@@ -70,6 +70,7 @@ router.get("/groups/:id/ai/documents", async (req, res) => {
     conversationId: req.params.id,
     purpose: "message",
     status: "attached",
+    aiExcluded: { $ne: true },
   })
     .sort({ createdAt: -1 })
     .limit(100)
@@ -92,6 +93,48 @@ router.get("/groups/:id/ai/documents", async (req, res) => {
         createdAt: f.createdAt,
       })),
   );
+});
+
+router.post("/groups/:id/ai/documents/remove", async (req, res) => {
+  await requireAiGroup(req.params.id, req.user._id);
+  const rawIds = Array.isArray(req.body?.fileIds) ? req.body.fileIds : [];
+  const fileIds = [
+    ...new Set(rawIds.map((id) => String(id).trim()).filter(Boolean)),
+  ].slice(0, 100);
+  if (!fileIds.length) {
+    fail(422, "Vui lòng chọn ít nhất 1 tài liệu để xóa khỏi trợ lý AI");
+  }
+  const matched = await Attachment.find({
+    _id: { $in: fileIds },
+    conversationId: req.params.id,
+    purpose: "message",
+  })
+    .select("_id")
+    .lean();
+  const validIds = matched.map((f) => f._id);
+  if (validIds.length) {
+    await Promise.all([
+      Attachment.updateMany(
+        { _id: { $in: validIds } },
+        {
+          $set: {
+            aiExcluded: true,
+            aiIndexStatus: "none",
+            aiIndexError: "",
+            aiChunkCount: 0,
+          },
+        },
+      ),
+      DocumentChunk.deleteMany({
+        groupId: req.params.id,
+        fileId: { $in: validIds },
+      }),
+    ]);
+  }
+  res.json({
+    removedCount: validIds.length,
+    removedIds: validIds.map(String),
+  });
 });
 
 router.post("/groups/:id/ai/documents/:fileId/reindex", async (req, res) => {

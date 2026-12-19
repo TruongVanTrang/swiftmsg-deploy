@@ -23,4 +23,5 @@ export const Attachment = make("Attachment", "attachments", {
   aiIndexError: String,
   aiChunkCount: { type: Number, default: 0 },
   aiIndexedAt: Date,
+  aiExcluded: { type: Boolean, default: false },
 });

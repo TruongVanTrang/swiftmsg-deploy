@@ -1605,3 +1605,89 @@ html[data-theme="dark"] .zai-result-preview {
   padding-bottom: 24px !important;
   scroll-padding-bottom: 24px;
 }
+
+
+/* ==========================================================================
+   AI DOCUMENTS MULTI-SELECT DELETE MODE (LIGHT & DARK MODE)
+   ========================================================================== */
+.zdoc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.zdoc-trash-toggle.is-active {
+  color: #dc2626 !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+}
+.zdoc-delete-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+.zdoc-delete-all {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #991b1b;
+  cursor: pointer;
+}
+.zdoc-delete-all input[type="checkbox"],
+.zdoc-card-check {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px;
+  margin: 0 !important;
+  flex: 0 0 auto !important;
+  accent-color: #dc2626;
+  cursor: pointer;
+}
+.zdoc-delete-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zdoc-delete-btns > button {
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.zdoc-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zdoc-delete-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ai-doc-card.is-selectable {
+  cursor: pointer;
+}
+.ai-doc-card.is-marked-delete {
+  border-color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.06) !important;
+}
+
+html[data-theme="dark"] .zdoc-delete-bar {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+html[data-theme="dark"] .zdoc-delete-all {
+  color: #fca5a5;
+}
+html[data-theme="dark"] .ai-doc-card.is-marked-delete {
+  background: rgba(239, 68, 68, 0.14) !important;
+}

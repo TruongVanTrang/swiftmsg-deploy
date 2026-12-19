@@ -324,12 +324,13 @@ export async function askGroupDocuments({
     : [];
   const hasExplicitSelection = selectedIds.length > 0;
 
-  // Chỉ lấy tài liệu thuộc đúng nhóm, trạng thái ready và tin nhắn chưa bị thu hồi
+  // Chỉ lấy tài liệu thuộc đúng nhóm, trạng thái ready, chưa bị loại khỏi AI và tin nhắn chưa bị thu hồi
   const readyFiles = await Attachment.find({
     conversationId: groupId,
     purpose: "message",
     status: "attached",
     aiIndexStatus: "ready",
+    aiExcluded: { $ne: true },
     ...(hasExplicitSelection ? { _id: { $in: selectedIds } } : {}),
   })
     .populate({ path: "messageId", match: { recalledAt: null }, select: "_id" })

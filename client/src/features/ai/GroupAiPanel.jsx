@@ -60,6 +60,9 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
   const [expandedResultMap, setExpandedResultMap] = useState({});
   const [error, setError] = useState("");
   const [reindexingId, setReindexingId] = useState(null);
+  const [docDeleteMode, setDocDeleteMode] = useState(false);
+  const [deleteDocIds, setDeleteDocIds] = useState([]);
+  const [removingDocs, setRemovingDocs] = useState(false);
 
   const groupId = group?._id;
 
@@ -123,6 +126,38 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
       socket.off("ai.document.indexed", onIndexed);
     };
   }, [groupId]);
+
+  const toggleDeleteDocId = (fileId) => {
+    setDeleteDocIds((prev) =>
+      prev.includes(fileId)
+        ? prev.filter((id) => id !== fileId)
+        : [...prev, fileId],
+    );
+  };
+
+  const handleRemoveSelectedDocs = async () => {
+    if (!groupId || !deleteDocIds.length || removingDocs) return;
+    setRemovingDocs(true);
+    setError("");
+    try {
+      const res = await api.post(`/groups/${groupId}/ai/documents/remove`, {
+        fileIds: deleteDocIds,
+      });
+      const removedSet = new Set(res?.removedIds || deleteDocIds);
+      setDocs((prev) => prev.filter((d) => !removedSet.has(d._id)));
+      setSelectedDocIds((prev) => prev.filter((id) => !removedSet.has(id)));
+      setDeleteDocIds([]);
+      setDocDeleteMode(false);
+      pushToast(
+        `Đã xóa ${res?.removedCount || removedSet.size} tài liệu khỏi trợ lý AI`,
+        "success",
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRemovingDocs(false);
+    }
+  };
 
   const handleReindex = async (fileId) => {
     setReindexingId(fileId);
@@ -457,17 +492,81 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
         <div className="ai-panel-section">
           <div className="ai-section-head">
             <span>Trạng thái xử lý tài liệu</span>
-            <button
-              type="button"
-              className="icon-button"
-              title="Làm mới trạng thái"
-              aria-label="Làm mới trạng thái"
-              onClick={reloadAll}
-              disabled={loading}
-            >
-              <RefreshCw size={15} className={loading ? "spin" : ""} />
-            </button>
+            <div className="zdoc-head-actions">
+              {docs.length > 0 && (
+                <button
+                  type="button"
+                  className={`icon-button zdoc-trash-toggle ${docDeleteMode ? "is-active" : ""}`}
+                  title={
+                    docDeleteMode
+                      ? "Tắt chế độ chọn xóa"
+                      : "Chọn xóa tài liệu không cần dùng cho AI"
+                  }
+                  aria-label="Chọn xóa tài liệu khỏi AI"
+                  onClick={() => {
+                    setDocDeleteMode((prev) => !prev);
+                    setDeleteDocIds([]);
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-button"
+                title="Làm mới trạng thái"
+                aria-label="Làm mới trạng thái"
+                onClick={reloadAll}
+                disabled={loading}
+              >
+                <RefreshCw size={15} className={loading ? "spin" : ""} />
+              </button>
+            </div>
           </div>
+
+          {docDeleteMode && docs.length > 0 && (
+            <div className="zdoc-delete-bar">
+              <label className="zdoc-delete-all">
+                <input
+                  type="checkbox"
+                  checked={
+                    docs.length > 0 && deleteDocIds.length === docs.length
+                  }
+                  onChange={(e) =>
+                    setDeleteDocIds(
+                      e.target.checked ? docs.map((d) => d._id) : [],
+                    )
+                  }
+                  disabled={removingDocs}
+                />
+                <span>Chọn tất cả ({deleteDocIds.length}/{docs.length})</span>
+              </label>
+              <div className="zdoc-delete-btns">
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={removingDocs}
+                  onClick={() => {
+                    setDocDeleteMode(false);
+                    setDeleteDocIds([]);
+                  }}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="zdoc-delete-confirm"
+                  disabled={removingDocs || deleteDocIds.length === 0}
+                  onClick={handleRemoveSelectedDocs}
+                >
+                  <Trash2 size={13} />
+                  {removingDocs
+                    ? "Đang xóa…"
+                    : `Xóa (${deleteDocIds.length})`}
+                </button>
+              </div>
+            </div>
+          )}
 
           {loading && !docs.length ? (
             <SwiftMsgLoader
@@ -492,9 +591,28 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
                 const meta =
                   INDEX_META[doc.aiIndexStatus] || INDEX_META.none;
                 const Icon = meta.icon;
+                const isMarkedDelete = deleteDocIds.includes(doc._id);
                 return (
-                  <div key={doc._id} className="ai-doc-card">
+                  <div
+                    key={doc._id}
+                    className={`ai-doc-card ${docDeleteMode ? "is-selectable" : ""} ${isMarkedDelete ? "is-marked-delete" : ""}`}
+                    onClick={
+                      docDeleteMode
+                        ? () => toggleDeleteDocId(doc._id)
+                        : undefined
+                    }
+                  >
                     <div className="ai-doc-top">
+                      {docDeleteMode && (
+                        <input
+                          type="checkbox"
+                          className="zdoc-card-check"
+                          checked={isMarkedDelete}
+                          onChange={() => toggleDeleteDocId(doc._id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Chọn xóa ${doc.originalName}`}
+                        />
+                      )}
                       <b title={doc.originalName}>{doc.originalName}</b>
                       <span className={`ai-status-pill ${meta.className}`}>
                         <Icon
