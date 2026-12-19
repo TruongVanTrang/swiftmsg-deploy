@@ -18,6 +18,8 @@ import {
   X,
   BarChart3,
   Lock,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { api } from "../../shared/api";
 import { ProtectedImage } from "../../shared/ProtectedImage";
@@ -217,6 +219,7 @@ export default function MessageBubble({
   const [editDraft, setEditDraft] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [votingPoll, setVotingPoll] = useState(false);
+  const [aiExpanded, setAiExpanded] = useState(false);
 
   if (message.type === "system") {
     return (
@@ -228,12 +231,21 @@ export default function MessageBubble({
 
   if (message.type === "ai") {
     const isCallSummary = message.aiMeta?.kind === "call_summary";
+    const contentText = message.content || "";
+    const isCollapsible =
+      isCallSummary ||
+      contentText.length > 280 ||
+      contentText.split(/\r?\n/).length > 5;
+    const isExpanded = !isCollapsible || aiExpanded || Boolean(searchQuery);
+
     return (
       <div
         id={"message-" + message._id}
         className={`zmsg-ai-card-wrap ${isHighlighted ? "is-highlighted" : ""}`}
       >
-        <article className="zmsg-ai-card">
+        <article
+          className={`zmsg-ai-card ${isCollapsible && !isExpanded ? "is-collapsed" : ""}`}
+        >
           <div className="zmsg-ai-card-head">
             <span className="zmsg-ai-card-badge">
               {isCallSummary ? <PhoneCall size={13} /> : <Sparkles size={13} />}
@@ -243,23 +255,68 @@ export default function MessageBubble({
                   : "SwiftMsg AI · Trợ lý nhóm"}
               </b>
             </span>
-            <time>
-              {new Date(message.createdAt).toLocaleTimeString("vi-VN", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </time>
+            <span className="zmsg-ai-card-head-right">
+              <time>
+                {new Date(message.createdAt).toLocaleTimeString("vi-VN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+              {isCollapsible && (
+                <button
+                  type="button"
+                  className="zmsg-ai-toggle-btn"
+                  aria-expanded={isExpanded}
+                  onClick={() => setAiExpanded((prev) => !prev)}
+                >
+                  {isExpanded ? (
+                    <>
+                      <ChevronUp size={13} />
+                      <span>Thu gọn</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown size={13} />
+                      <span>Mở rộng</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </span>
           </div>
           {message.aiMeta?.prompt && (
             <div className="zmsg-ai-card-prompt">
-              {isCallSummary ? message.aiMeta.prompt : `Câu hỏi: ${message.aiMeta.prompt}`}
+              {isCallSummary
+                ? message.aiMeta.prompt
+                : `Câu hỏi: ${message.aiMeta.prompt}`}
             </div>
           )}
-          <div className="zmsg-ai-card-body">
+          <div
+            className={`zmsg-ai-card-body ${isCollapsible && !isExpanded ? "is-clamped" : ""}`}
+          >
             {searchQuery
-              ? highlightVietnamese(message.content, searchQuery)
-              : message.content}
+              ? highlightVietnamese(contentText, searchQuery)
+              : contentText}
           </div>
+          {isCollapsible && (
+            <button
+              type="button"
+              className="zmsg-ai-footer-toggle"
+              onClick={() => setAiExpanded((prev) => !prev)}
+            >
+              {isExpanded ? (
+                <>
+                  <ChevronUp size={14} />
+                  <span>Thu nhỏ biên bản</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={14} />
+                  <span>Xem toàn bộ nội dung</span>
+                </>
+              )}
+            </button>
+          )}
         </article>
       </div>
     );

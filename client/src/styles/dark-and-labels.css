@@ -1691,3 +1691,82 @@ html[data-theme="dark"] .zdoc-delete-all {
 html[data-theme="dark"] .ai-doc-card.is-marked-delete {
   background: rgba(239, 68, 68, 0.14) !important;
 }
+
+
+/* ==========================================================================
+   COLLAPSIBLE AI CALL SUMMARY / LONG AI CARDS (LIGHT & DARK MODE)
+   ========================================================================== */
+.zmsg-ai-card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.zmsg-ai-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 157, 88, 0.35);
+  background: rgba(15, 157, 88, 0.08);
+  color: #0b8043;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zmsg-ai-toggle-btn:hover {
+  background: rgba(15, 157, 88, 0.16);
+}
+.zmsg-ai-card-body.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.zmsg-ai-footer-toggle {
+  margin-top: 6px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(15, 157, 88, 0.35);
+  background: rgba(15, 157, 88, 0.05);
+  color: #0b8043;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zmsg-ai-footer-toggle:hover {
+  background: rgba(15, 157, 88, 0.12);
+}
+
+/* Dark mode for AI message cards in chat feed */
+html[data-theme="dark"] .zmsg-ai-card {
+  background: #111c2e !important;
+  border-color: #24344d !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .zmsg-ai-card-badge,
+html[data-theme="dark"] .zmsg-ai-card-badge b {
+  color: #34d399 !important;
+}
+html[data-theme="dark"] .zmsg-ai-card-prompt {
+  background: rgba(16, 185, 129, 0.14) !important;
+  color: #6ee7b7 !important;
+}
+html[data-theme="dark"] .zmsg-ai-card-body {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .zmsg-ai-toggle-btn,
+html[data-theme="dark"] .zmsg-ai-footer-toggle {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+}
+html[data-theme="dark"] .zmsg-ai-toggle-btn:hover,
+html[data-theme="dark"] .zmsg-ai-footer-toggle:hover {
+  background: rgba(16, 185, 129, 0.22);
+}
