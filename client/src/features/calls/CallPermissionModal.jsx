@@ -141,6 +141,7 @@ export default function CallPermissionModal({
     if (!readyStream) return;
     if (videoPreviewRef.current && readyStream.getVideoTracks().length > 0) {
       videoPreviewRef.current.srcObject = readyStream;
+      videoPreviewRef.current.play?.().catch(() => {});
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx || !readyStream.getAudioTracks().length) return;
@@ -148,6 +149,7 @@ export default function CallPermissionModal({
     let rafId;
     try {
       ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
       const src = ctx.createMediaStreamSource(readyStream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;

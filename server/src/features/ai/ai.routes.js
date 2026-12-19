@@ -8,6 +8,7 @@ import {
   Message,
 } from "../../models.js";
 import { fail, membership, notify } from "../../shared/chat-access.js";
+import { upload } from "../../shared/uploads.js";
 import { enqueueDocumentIndex } from "./ai.queue.js";
 import { getLlmMode, getEmbeddingMode } from "./llm.service.js";
 import { checkRedisHealth } from "../../infrastructure/redis.js";
@@ -238,26 +239,55 @@ router.post("/groups/:id/ai/chat", async (req, res) => {
   res.status(201).json(output);
 });
 
-router.post("/groups/:id/ai/call-summary", async (req, res) => {
-  await membership(req.params.id, req.user._id);
-  const group = await Conversation.findById(req.params.id).lean();
-  if (!group || group.type !== "group") {
-    fail(404, "Không tìm thấy nhóm");
+const optionalCallAudioUpload = (req, res, next) => {
+  if (req.is("multipart/form-data")) {
+    return upload.single("audio")(req, res, next);
   }
-  const durationSeconds = Math.max(
-    0,
-    Math.min(86400, Number(req.body?.durationSeconds) || 0),
-  );
-  const output = await summarizeGroupCall({
-    groupId: req.params.id,
-    userId: req.user._id,
-    durationSeconds,
-    participants: req.body?.participants || [],
-    transcriptLines: req.body?.transcriptLines || [],
-  });
-  await notify(req, req.params.id, "message.created", output.message);
-  res.status(201).json(output);
-});
+  return next();
+};
+
+function parseJsonField(value, fallback) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+router.post(
+  "/groups/:id/ai/call-summary",
+  optionalCallAudioUpload,
+  async (req, res) => {
+    await membership(req.params.id, req.user._id);
+    const group = await Conversation.findById(req.params.id).lean();
+    if (!group || group.type !== "group") {
+      fail(404, "Không tìm thấy nhóm");
+    }
+    const durationSeconds = Math.max(
+      0,
+      Math.min(86400, Number(req.body?.durationSeconds) || 0),
+    );
+    const participants = parseJsonField(req.body?.participants, []);
+    const transcriptLines = parseJsonField(req.body?.transcriptLines, []);
+    const audioFile = req.file || null;
+    const output = await summarizeGroupCall({
+      groupId: req.params.id,
+      userId: req.user._id,
+      durationSeconds,
+      participants,
+      transcriptLines,
+      audioBuffer: audioFile?.buffer || null,
+      audioMimeType: audioFile?.mimetype || "audio/webm",
+    });
+    await notify(req, req.params.id, "message.created", output.message);
+    res.status(201).json(output);
+  },
+);
 
 router.get("/groups/:id/ai/tasks", async (req, res) => {
   await requireAiGroup(req.params.id, req.user._id);
