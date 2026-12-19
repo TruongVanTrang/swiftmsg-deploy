@@ -1,5 +1,6 @@
 let customProvider = null;
 let customEmbeddingProvider = null;
+let customVisionProvider = null;
 
 export function setLlmProvider(fn) {
   customProvider = fn || null;
@@ -7,6 +8,10 @@ export function setLlmProvider(fn) {
 
 export function setEmbeddingProvider(fn) {
   customEmbeddingProvider = fn || null;
+}
+
+export function setVisionProvider(fn) {
+  customVisionProvider = fn || null;
 }
 
 export function getLlmMode(env = process.env) {
@@ -228,4 +233,122 @@ export async function generateAiText({
     }
   }
   return fallbackText;
+}
+
+const IMAGE_ANALYSIS_PROMPT =
+  "Hãy phân tích hình ảnh này để phục vụ tìm kiếm và hỏi đáp trong nhóm chat bằng tiếng Việt:\n" +
+  "1) Trích xuất đầy đủ, chính xác mọi chữ, số liệu, bảng biểu, mã nguồn hoặc thông báo lỗi có trong ảnh (nếu có).\n" +
+  "2) Mô tả ngắn gọn nội dung chính, sơ đồ hoặc giao diện trong ảnh.\n" +
+  "Trình bày rõ ràng, súc tích, không bịa thêm thông tin không xuất hiện trong ảnh.";
+
+export async function extractTextFromImage({
+  buffer,
+  mimeType = "image/png",
+  originalName = "image.png",
+  env = process.env,
+}) {
+  if (!buffer || !buffer.length) return "";
+  if (customVisionProvider) {
+    return (await customVisionProvider({ buffer, mimeType, originalName })) || "";
+  }
+
+  const base64 = buffer.toString("base64");
+  const safeMime =
+    mimeType && mimeType.startsWith("image/") ? mimeType : "image/png";
+
+  if (env.GEMINI_API_KEY) {
+    const candidates = [
+      ...new Set([
+        env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+      ]),
+    ];
+    let lastError = null;
+    for (const model of candidates) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `${IMAGE_ANALYSIS_PROMPT}\nTên tệp ảnh: ${originalName}`,
+                },
+                {
+                  inlineData: {
+                    mimeType: safeMime,
+                    data: base64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 1024 },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text || "")
+          .join("")
+          .trim();
+        if (text) return text;
+        throw new Error("Gemini Vision không trả về nội dung mô tả ảnh");
+      }
+      const errText = await res.text().catch(() => "");
+      lastError = new Error(
+        `Gemini Vision lỗi (${res.status}): ${errText.slice(0, 180)}`,
+      );
+      if (res.status !== 404) throw lastError;
+    }
+    throw lastError || new Error("Không tìm thấy model Gemini Vision khả dụng");
+  }
+
+  if (env.OPENAI_API_KEY) {
+    const baseUrl = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
+      /\/+$/,
+      "",
+    );
+    const model = env.OPENAI_MODEL || "gpt-4o-mini";
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${IMAGE_ANALYSIS_PROMPT}\nTên tệp ảnh: ${originalName}`,
+              },
+              {
+                type: "image_url",
+                image_url: { url: `data:${safeMime};base64,${base64}` },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`OpenAI Vision lỗi (${res.status}): ${errText.slice(0, 180)}`);
+    }
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content?.trim() || "";
+  }
+
+  throw new Error(
+    "Chưa cấu hình GEMINI_API_KEY để phân tích nội dung hình ảnh tự động",
+  );
 }

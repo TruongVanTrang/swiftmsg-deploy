@@ -481,7 +481,9 @@ export default function GroupAiPanel({ group, onClose, onJumpToMessage }) {
               <p>
                 Chưa có tài liệu nào trong nhóm. Hãy gửi tệp <code>.txt</code>,{" "}
                 <code>.md</code>, <code>.csv</code>, <code>.json</code>,{" "}
-                <code>.docx</code> hoặc <code>.pdf</code> để AI tự động chia đoạn.
+                <code>.docx</code>, <code>.pdf</code> hoặc <b>hình ảnh</b>{" "}
+                (<code>.png</code>, <code>.jpg</code>, <code>.webp</code>) để AI
+                tự động phân tích &amp; chia đoạn.
               </p>
             </div>
           ) : (

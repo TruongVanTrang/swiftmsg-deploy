@@ -1,17 +1,24 @@
 import path from "node:path";
 import { inflateRawSync, inflateSync } from "node:zlib";
+import sharp from "sharp";
 import { Attachment, Conversation, DocumentChunk } from "../../models.js";
 import { storage } from "../../infrastructure/storage.service.js";
 import { normalizeVietnamese } from "../../shared/text.js";
-import { embedText } from "./llm.service.js";
+import { embedText, extractTextFromImage } from "./llm.service.js";
 
 const TEXT_EXTENSIONS = new Set([".txt", ".md", ".csv", ".json", ".log"]);
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 const TEXT_MIMES = new Set([
   "text/plain",
   "text/markdown",
   "text/csv",
   "application/json",
 ]);
+
+function isSupportedImage(originalName = "", mimeType = "") {
+  const ext = path.extname(originalName).toLowerCase();
+  return IMAGE_EXTENSIONS.has(ext) || Boolean(mimeType && mimeType.startsWith("image/"));
+}
 
 function extractZipEntry(buffer, targetName) {
   // Tìm End of Central Directory (signature 0x06054b50)
@@ -175,15 +182,36 @@ export async function indexGroupDocument({ groupId, fileId, messageId }) {
 
   try {
     const buffer = await storage.getObjectBuffer(file.objectKey);
-    const extracted = extractDocumentText(buffer, {
+    let extracted = extractDocumentText(buffer, {
       originalName: file.originalName,
       mimeType: file.mimeType,
     });
 
+    if (
+      extracted === null &&
+      isSupportedImage(file.originalName, file.mimeType)
+    ) {
+      // Thu gọn ảnh quá lớn (tối đa 1600px) trước khi gửi sang Gemini Vision cho nhanh & nhẹ
+      let visionBuf = buffer;
+      let visionMime = file.mimeType || "image/png";
+      if (buffer.length > 2 * 1024 * 1024) {
+        visionBuf = await sharp(buffer)
+          .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 85 })
+          .toBuffer();
+        visionMime = "image/jpeg";
+      }
+      extracted = await extractTextFromImage({
+        buffer: visionBuf,
+        mimeType: visionMime,
+        originalName: file.originalName,
+      });
+    }
+
     if (extracted === null) {
       file.aiIndexStatus = "failed";
       file.aiIndexError =
-        "Định dạng chưa hỗ trợ trích xuất văn bản tự động (hỗ trợ .txt, .md, .csv, .json, .docx, .pdf)";
+        "Định dạng chưa hỗ trợ trích xuất tự động (hỗ trợ .txt, .md, .csv, .json, .docx, .pdf và ảnh .png, .jpg, .webp)";
       file.aiChunkCount = 0;
       await file.save();
       return { status: "failed", reason: file.aiIndexError };
