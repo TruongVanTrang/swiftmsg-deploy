@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { writeFile, readFile, copyFile, unlink, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
+import mongoose from "mongoose";
 import {
   S3Client,
   PutObjectCommand,
@@ -35,9 +36,63 @@ export function isR2Configured(env = process.env) {
 }
 
 export function getStorageDriver(env = process.env) {
-  return (env.STORAGE_DRIVER || "local").toLowerCase() === "r2"
-    ? "r2"
-    : "local";
+  const raw = (env.STORAGE_DRIVER || "local").toLowerCase();
+  if (raw === "r2") return "r2";
+  if (raw === "gridfs") return "gridfs";
+  return "local";
+}
+
+function getGridFsBucket() {
+  const db = mongoose.connection?.db;
+  if (!db) {
+    const err = new Error("MongoDB chưa kết nối để sử dụng GridFS");
+    err.statusCode = 503;
+    throw err;
+  }
+  return new mongoose.mongo.GridFSBucket(db, { bucketName: "uploads" });
+}
+
+async function gridFsFindByKey(bucket, key) {
+  const rows = await bucket.find({ filename: key }).sort({ uploadDate: -1 }).limit(1).toArray();
+  return rows[0] || null;
+}
+
+async function gridFsDeleteByKey(bucket, key) {
+  const rows = await bucket.find({ filename: key }).toArray();
+  for (const doc of rows) {
+    await bucket.delete(doc._id).catch(() => {});
+  }
+}
+
+async function gridFsPutObject({ key, body, contentType }) {
+  const bucket = getGridFsBucket();
+  await gridFsDeleteByKey(bucket, key);
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  await new Promise((resolve, reject) => {
+    const uploadStream = bucket.openUploadStream(key, {
+      metadata: { contentType: contentType || "application/octet-stream" },
+    });
+    uploadStream.on("finish", resolve);
+    uploadStream.on("error", reject);
+    Readable.from([buf]).pipe(uploadStream);
+  });
+}
+
+async function gridFsGetBuffer(key) {
+  const bucket = getGridFsBucket();
+  const doc = await gridFsFindByKey(bucket, key);
+  if (!doc) {
+    const err = new Error("Không tìm thấy tệp trong GridFS");
+    err.statusCode = 404;
+    throw err;
+  }
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    const stream = bucket.openDownloadStream(doc._id);
+    stream.on("data", (chunk) => chunks.push(chunk));
+    stream.on("error", reject);
+    stream.on("end", () => resolve(Buffer.concat(chunks)));
+  });
 }
 
 let cachedR2Client = null;
@@ -81,7 +136,8 @@ export function createStorageService({
     getDriver: resolveDriver,
 
     async putObject({ key, body, contentType }) {
-      if (resolveDriver() === "r2") {
+      const activeDriver = resolveDriver();
+      if (activeDriver === "r2") {
         await resolveClient().send(
           new PutObjectCommand({
             Bucket: resolveBucket(),
@@ -92,11 +148,16 @@ export function createStorageService({
         );
         return;
       }
+      if (activeDriver === "gridfs") {
+        await gridFsPutObject({ key, body, contentType });
+        return;
+      }
       await writeFile(path.join(localDir, key), body);
     },
 
     async copyObject({ sourceKey, destinationKey }) {
-      if (resolveDriver() === "r2") {
+      const activeDriver = resolveDriver();
+      if (activeDriver === "r2") {
         const b = resolveBucket();
         await resolveClient().send(
           new CopyObjectCommand({
@@ -107,6 +168,22 @@ export function createStorageService({
         );
         return;
       }
+      if (activeDriver === "gridfs") {
+        const bucket = getGridFsBucket();
+        const srcDoc = await gridFsFindByKey(bucket, sourceKey);
+        if (!srcDoc) {
+          const err = new Error("Không tìm thấy tệp gốc trong GridFS");
+          err.statusCode = 404;
+          throw err;
+        }
+        const buf = await gridFsGetBuffer(sourceKey);
+        await gridFsPutObject({
+          key: destinationKey,
+          body: buf,
+          contentType: srcDoc.metadata?.contentType,
+        });
+        return;
+      }
       await copyFile(
         path.join(localDir, sourceKey),
         path.join(localDir, destinationKey),
@@ -115,7 +192,8 @@ export function createStorageService({
 
     async deleteObject(key) {
       if (!key) return;
-      if (resolveDriver() === "r2") {
+      const activeDriver = resolveDriver();
+      if (activeDriver === "r2") {
         await resolveClient()
           .send(
             new DeleteObjectCommand({
@@ -126,11 +204,16 @@ export function createStorageService({
           .catch(() => {});
         return;
       }
+      if (activeDriver === "gridfs") {
+        await gridFsDeleteByKey(getGridFsBucket(), key).catch(() => {});
+        return;
+      }
       await unlink(path.join(localDir, key)).catch(() => {});
     },
 
     async getObjectBuffer(key) {
-      if (resolveDriver() === "r2") {
+      const activeDriver = resolveDriver();
+      if (activeDriver === "r2") {
         const output = await resolveClient().send(
           new GetObjectCommand({
             Bucket: resolveBucket(),
@@ -148,6 +231,9 @@ export function createStorageService({
           chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
         }
         return Buffer.concat(chunks);
+      }
+      if (activeDriver === "gridfs") {
+        return gridFsGetBuffer(key);
       }
       return readFile(path.join(localDir, key));
     },
@@ -180,7 +266,8 @@ export function createStorageService({
         res.set("Content-Disposition", encodeContentDisposition(downloadName));
       }
 
-      if (resolveDriver() === "r2") {
+      const activeDriver = resolveDriver();
+      if (activeDriver === "r2") {
         const output = await resolveClient().send(
           new GetObjectCommand({
             Bucket: resolveBucket(),
@@ -208,8 +295,34 @@ export function createStorageService({
         return;
       }
 
+      if (activeDriver === "gridfs") {
+        const bucket = getGridFsBucket();
+        const doc = await gridFsFindByKey(bucket, key);
+        if (!doc) {
+          const err = new Error("Tệp không tồn tại");
+          err.statusCode = 404;
+          throw err;
+        }
+        if (!contentType && doc.metadata?.contentType) {
+          res.set("Content-Type", doc.metadata.contentType);
+        }
+        res.set("Content-Length", String(doc.length));
+        bucket.openDownloadStream(doc._id).pipe(res);
+        return;
+      }
+
       const fullPath = path.join(localDir, key);
-      const info = await stat(fullPath);
+      let info;
+      try {
+        info = await stat(fullPath);
+      } catch (err) {
+        if (err?.code === "ENOENT") {
+          const notFound = new Error("Tệp không tồn tại");
+          notFound.statusCode = 404;
+          throw notFound;
+        }
+        throw err;
+      }
       res.set("Content-Length", String(info.size));
       createReadStream(fullPath).pipe(res);
     },
