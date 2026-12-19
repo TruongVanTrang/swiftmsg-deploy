@@ -1770,3 +1770,20 @@ html[data-theme="dark"] .zmsg-ai-toggle-btn:hover,
 html[data-theme="dark"] .zmsg-ai-footer-toggle:hover {
   background: rgba(16, 185, 129, 0.22);
 }
+
+
+/* Sửa hướng bung khung thả cảm xúc để không bị cắt mất emoji ở tin nhắn ngắn */
+.zmsg-react-picker {
+  z-index: 40 !important;
+  white-space: nowrap;
+}
+.zmsg-row.is-other .zmsg-react-picker {
+  left: -6px !important;
+  right: auto !important;
+  transform: none !important;
+}
+.zmsg-row.is-mine .zmsg-react-picker {
+  right: -6px !important;
+  left: auto !important;
+  transform: none !important;
+}
